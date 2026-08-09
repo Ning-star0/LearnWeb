@@ -8,13 +8,13 @@ export function PageHeader({ eyebrow, title, description, action }: {
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+    <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div>
-        {eyebrow ? <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--atlas-blue)]">{eyebrow}</div> : null}
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.15rem]">{title}</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
+        {eyebrow ? <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--atlas-blue)]">{eyebrow}</div> : null}
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{title}</h1>
+        <p className="mt-1.5 max-w-3xl text-[13px] leading-5 text-slate-500">{description}</p>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="shrink-0 lg:self-end">{action}</div> : null}
     </div>
   );
 }
