@@ -13,6 +13,7 @@ import { parseMarkdownBatch, questionFingerprint, type ImportParseError, type Pa
 import { inspectImportZip, resolveZipImagePath, type InspectedImportZip } from '@/lib/imports/zip';
 import { calculateMastery } from '@/lib/mastery';
 import { prisma } from '@/lib/prisma';
+import { nextQuestionReviewAt, questionReviewIntervals } from '@/lib/question-schedule';
 import { questionReference } from '@/lib/question-reference';
 
 export type PreviewRow = {
@@ -444,8 +445,11 @@ function questionUpdateData(item: ParsedImportQuestion, taxonomy: TaxonomyResolu
   };
 }
 
-function questionData(subjectId: string, importJobId: string, item: ParsedImportQuestion, taxonomy: TaxonomyResolution, externalId: string | null) {
-  return { code: questionCode(), subjectId, importJobId, ...questionUpdateData(item, taxonomy, externalId) };
+function questionData(subjectId: string, importJobId: string, item: ParsedImportQuestion, taxonomy: TaxonomyResolution, externalId: string | null, automaticReviewAt: Date) {
+  return {
+    code: questionCode(), subjectId, importJobId, ...questionUpdateData(item, taxonomy, externalId),
+    nextReviewAt: item.nextReviewAt ? new Date(item.nextReviewAt) : automaticReviewAt,
+  };
 }
 
 type JsonTaxonomyMaps = {
@@ -670,7 +674,11 @@ export async function confirmImportJobAction(jobId: string, formData: FormData) 
       const preview = storedPreview(job.preview);
       if (job.updatedAt.getTime() !== preflightJob.updatedAt.getTime()) throw new Error('导入预览已经变化，请重新生成预览。');
     if (preview.parseErrors.length || preview.rows.some((row) => !row.valid)) throw new Error('预览仍有错误，修正后请重新生成预览。');
-    const subject = await tx.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+    const [subject, settings] = await Promise.all([
+      tx.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } }),
+      tx.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
+    ]);
+    const automaticReviewAt = nextQuestionReviewAt(new Date(), questionReviewIntervals(settings.reviewIntervals)[0]);
     const createdQuestionIds: string[] = [];
     const updatedQuestions: Array<Record<string, unknown>> = [];
     const createdTaxonomy = emptyCreatedTaxonomy();
@@ -712,7 +720,7 @@ export async function confirmImportJobAction(jobId: string, formData: FormData) 
       }
 
       const created = await tx.question.create({
-        data: questionData(subject.id, job.id, item, taxonomy, conflict ? null : item.externalId),
+        data: questionData(subject.id, job.id, item, taxonomy, conflict ? null : item.externalId, automaticReviewAt),
         select: { id: true },
       });
       createdQuestionIds.push(created.id);

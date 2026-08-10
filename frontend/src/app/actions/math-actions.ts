@@ -9,6 +9,7 @@ import { saveImageAttachment } from '@/lib/attachments';
 import { calculateMastery } from '@/lib/mastery';
 import { questionFingerprint } from '@/lib/imports/markdown';
 import { prisma } from '@/lib/prisma';
+import { nextQuestionReviewAt, questionReviewIntervalDays, questionReviewIntervals } from '@/lib/question-schedule';
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) || '').trim();
@@ -85,9 +86,10 @@ export async function createQuestionAction(formData: FormData) {
     throw new Error('标题、题目正文、错因、教材、章节和首次做错日期为必填项。');
   }
 
-  const [textbook, chapter] = await Promise.all([
+  const [textbook, chapter, settings] = await Promise.all([
     prisma.textbook.findFirst({ where: { id: textbookId, subjectId: subject.id } }),
     prisma.chapter.findFirst({ where: { id: chapterId, textbook: { subjectId: subject.id } } }),
+    prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
   ]);
   if (!textbook || !chapter || chapter.textbookId !== textbook.id) throw new Error('教材或章节选择无效。');
 
@@ -108,7 +110,7 @@ export async function createQuestionAction(formData: FormData) {
       difficulty: Math.min(5, Math.max(1, Number(formData.get('difficulty')) || 3)),
       priority: Math.min(4, Math.max(1, Number(formData.get('priority')) || 2)),
       occurredAt,
-      nextReviewAt: optionalDate(text(formData, 'nextReviewAt')),
+      nextReviewAt: optionalDate(text(formData, 'nextReviewAt')) ?? nextQuestionReviewAt(new Date(), questionReviewIntervals(settings.reviewIntervals)[0]),
       knowledgePoints: { create: knowledgePointIds.map((knowledgePointId, index) => ({ knowledgePointId, primary: index === 0 })) },
       errorTypes: { create: errorTypeIds.map((errorTypeId, index) => ({ errorTypeId, primary: index === 0 })) },
     },
@@ -206,18 +208,19 @@ export async function recordAttemptAction(questionId: string, formData: FormData
   await requireUser();
   const result = text(formData, 'result') as AttemptResult;
   if (!Object.values(AttemptResult).includes(result)) throw new Error('重做结果无效。');
-  const nextReviewAt = optionalDate(text(formData, 'nextReviewAt'));
+  const explicitNextReviewAt = optionalDate(text(formData, 'nextReviewAt'));
+  const attemptedAt = localDateTime(text(formData, 'attemptedAt'));
   const durationMinutes = optionalBoundedNumber(formData, 'durationMinutes', 0, 1440);
   const confidence = optionalBoundedNumber(formData, 'confidence', 1, 5);
   const change = await prisma.$transaction(async (tx) => {
-    const question = await tx.question.findFirst({
-      where: { id: questionId, subject: { slug: 'mathematics' }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } },
-    });
+    const [question, settings] = await Promise.all([
+      tx.question.findFirst({ where: { id: questionId, subject: { slug: 'mathematics' }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } } }),
+      tx.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
+    ]);
     if (!question) throw new Error('错题不存在、已归档或已删除。');
-    await tx.attempt.create({
+    const attempt = await tx.attempt.create({
       data: {
-        questionId, result, nextReviewAt,
-        attemptedAt: localDateTime(text(formData, 'attemptedAt')),
+        questionId, result, nextReviewAt: explicitNextReviewAt, attemptedAt,
         durationSeconds: durationMinutes === null ? null : Math.round(durationMinutes * 60),
         confidence: confidence === null ? null : Math.round(confidence),
         errorReason: text(formData, 'errorReason') || null,
@@ -228,8 +231,15 @@ export async function recordAttemptAction(questionId: string, formData: FormData
     if (result !== AttemptResult.INDEPENDENT_CORRECT && result !== AttemptResult.SKIPPED && (question.manuallyMastered || question.masteryOverride === MasteryOverride.FORCE_MASTERED)) {
       await tx.question.update({ where: { id: questionId }, data: { manuallyMastered: false, masteryOverride: null } });
     }
-    const updated = await recalculateQuestionInTransaction(tx, questionId, nextReviewAt);
-    await tx.auditLog.create({ data: { action: 'ATTEMPT_CREATED', entity: 'Question', entityId: questionId, detail: { result } } });
+    const updated = await recalculateQuestionInTransaction(tx, questionId);
+    const nextReviewAt = updated.status === QuestionStatus.MASTERED
+      ? null
+      : explicitNextReviewAt ?? nextQuestionReviewAt(attemptedAt, questionReviewIntervalDays(result, updated.correctStreak, settings.reviewIntervals));
+    await Promise.all([
+      tx.question.update({ where: { id: questionId }, data: { nextReviewAt } }),
+      tx.attempt.update({ where: { id: attempt.id }, data: { nextReviewAt } }),
+    ]);
+    await tx.auditLog.create({ data: { action: 'ATTEMPT_CREATED', entity: 'Question', entityId: questionId, detail: { result, nextReviewAt: nextReviewAt?.toISOString() ?? null } } });
     return { before: question.correctStreak, after: updated.correctStreak, statusChanged: question.status !== updated.status };
   });
   revalidateMathQuestion(questionId);
@@ -254,11 +264,9 @@ export async function recordQuickAttemptAction(questionId: string, result: Attem
       await tx.question.update({ where: { id: questionId }, data: { manuallyMastered: false, masteryOverride: null } });
     }
     const updated = await recalculateQuestionInTransaction(tx, questionId);
-    const intervals = settings.reviewIntervals.length ? settings.reviewIntervals : [1, 3, 7, 14, 30];
-    const intervalIndex = result === AttemptResult.WRONG ? 0 : Math.min(updated.correctStreak, intervals.length - 1);
     const nextReviewAt = updated.status === QuestionStatus.MASTERED
       ? null
-      : new Date(attemptedAt.getTime() + intervals[intervalIndex] * 24 * 60 * 60 * 1000);
+      : nextQuestionReviewAt(attemptedAt, questionReviewIntervalDays(result, updated.correctStreak, settings.reviewIntervals));
     await tx.question.update({ where: { id: questionId }, data: { nextReviewAt } });
     await tx.auditLog.create({ data: {
       action: 'QUICK_ATTEMPT_CREATED', entity: 'Question', entityId: questionId,

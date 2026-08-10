@@ -46,7 +46,7 @@ export async function updateLearningSettingsAction(formData: FormData) {
   const data = {
     masteryThreshold,
     repeatedErrorThreshold,
-    reviewIntervals: reviewIntervals.length ? reviewIntervals : [1, 3, 7, 14, 30],
+    reviewIntervals: reviewIntervals.length ? reviewIntervals : [2, 5, 14, 30, 60],
     memoryReviewIntervals: memoryReviewIntervals.length ? memoryReviewIntervals : [2, 3, 7, 14, 30],
   };
   await prisma.learningSettings.upsert({ where: { id: 'learning' }, update: data, create: data });
