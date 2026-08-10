@@ -133,6 +133,16 @@ function contentSection(markdown: string) {
   return remainder.slice(0, nextHeading?.index ?? remainder.length).trim();
 }
 
+function normalizeTaxonomyName(value: string) {
+  return value.normalize('NFKC').replace(/[\s·•・—–_\-/\\，,。:：；;（）()【】\[\]]+/g, '').toLocaleLowerCase('zh-CN');
+}
+
+function knowledgePointChapterPath(chapterPath: string[], pointName: string) {
+  if (chapterPath.length <= 1) return chapterPath;
+  const leaf = chapterPath.at(-1);
+  return leaf && normalizeTaxonomyName(leaf) === normalizeTaxonomyName(pointName) ? chapterPath.slice(0, -1) : chapterPath;
+}
+
 function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRecord {
   if (data.record_type === 'memory_card') {
     const contentMarkdown = contentSection(markdown);
@@ -155,7 +165,7 @@ function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRe
   }
   if (data.record_type === 'textbook') return { recordType: 'textbook', name: data.name, description: data.description || null, sortOrder: data.sort_order };
   if (data.record_type === 'chapter') return { recordType: 'chapter', book: data.book, chapterPath: data.chapter_path, sortOrder: data.sort_order };
-  if (data.record_type === 'knowledge_point') return { recordType: 'knowledge_point', book: data.book, chapterPath: data.chapter_path, name: data.name, description: data.description || null };
+  if (data.record_type === 'knowledge_point') return { recordType: 'knowledge_point', book: data.book, chapterPath: knowledgePointChapterPath(data.chapter_path, data.name), name: data.name, description: data.description || null };
   return { recordType: 'error_type', name: data.name, description: data.description || null, color: data.color };
 }
 

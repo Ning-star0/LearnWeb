@@ -63,6 +63,24 @@ description: "不定式极限"
   assert.deepEqual(result.records.map((item) => item.recordType), ['textbook', 'chapter', 'knowledge_point']);
 });
 
+test('知识点名称与目录末级重复时不再创建同名子章节', () => {
+  const duplicateLeaf = `---
+schema_version: "1.0"
+record_type: "knowledge_point"
+subject: "数学"
+book: "张宇基础30讲·高等数学分册"
+chapter_path: ["第9讲 一元函数积分学的计算", "不定积分的积分法", "凑微分法"]
+name: "凑微分法"
+description: "一种积分技巧"
+---`;
+  const result = parseStructuredMarkdownBatch(duplicateLeaf);
+  assert.equal(result.errors.length, 0);
+  const point = result.records[0];
+  assert.equal(point.recordType, 'knowledge_point');
+  if (point.recordType !== 'knowledge_point') return;
+  assert.deepEqual(point.chapterPath, ['第9讲 一元函数积分学的计算', '不定积分的积分法']);
+});
+
 test('公式卡片缺少内容区块时返回明确错误', () => {
   const result = parseStructuredMarkdownBatch(memory.replace('# 内容', '# 其他'));
   assert.equal(result.records.length, 0);

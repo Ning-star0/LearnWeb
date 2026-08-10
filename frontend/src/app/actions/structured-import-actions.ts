@@ -62,8 +62,9 @@ async function ensureChapterPath(
       select: { id: true, active: true },
     });
     if (existing) {
-      if (!existing.active) {
-        await tx.chapter.update({ where: { id: existing.id }, data: { active: true } });
+      const isLeaf = index === chapterPath.length - 1;
+      if (!existing.active || (isLeaf && leafSortOrder !== 0)) {
+        await tx.chapter.update({ where: { id: existing.id }, data: { active: true, ...(isLeaf && leafSortOrder !== 0 ? { sortOrder: leafSortOrder } : {}) } });
         counters.updated += 1;
       }
       chapterId = existing.id;
