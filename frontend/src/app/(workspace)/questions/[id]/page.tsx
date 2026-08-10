@@ -4,6 +4,7 @@ import { ArrowLeft, Check, ImageIcon, SlidersHorizontal, X } from 'lucide-react'
 import { notFound } from 'next/navigation';
 import { recordQuickAttemptAction } from '@/app/actions/math-actions';
 import { AnimatedLink } from '@/components/mistake-atlas/animated-link';
+import { CopyQuestionMarkdown } from '@/components/mistake-atlas/copy-question-markdown';
 import { MarkdownContent } from '@/components/mistake-atlas/markdown-content';
 import { practicePrompt } from '@/lib/practice-prompt';
 import { prisma } from '@/lib/prisma';
@@ -50,6 +51,7 @@ export default async function PracticeQuestionPage({ params, searchParams }: {
       </div>
 
       <article className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+        <div className="mb-6 flex justify-end"><CopyQuestionMarkdown markdown={prompt || question.bodyMarkdown} /></div>
         {prompt ? <MarkdownContent>{prompt}</MarkdownContent> : <p className="text-center text-sm text-slate-400">题干为空，请进入题目详情编辑。</p>}
         {question.attachments.length ? <section className="mt-8 border-t border-slate-100 pt-6"><div className="mb-3 flex items-center gap-2 text-xs font-medium text-slate-400"><ImageIcon className="size-4" />原题图片</div><div className="grid gap-4 sm:grid-cols-2">{question.attachments.map((file) => <Image key={file.id} src={`/api/attachments/${file.id}`} alt={file.originalName} width={file.width || 1200} height={file.height || 900} className="h-auto w-full rounded-xl border border-slate-200 object-contain" />)}</div></section> : null}
       </article>
