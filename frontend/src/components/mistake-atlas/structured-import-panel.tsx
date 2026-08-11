@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, ClipboardPaste, Copy, FileUp, LoaderCircle, Sparkles, Upload } from 'lucide-react';
 import { importStructuredMarkdownAction, type StructuredImportState } from '@/app/actions/structured-import-actions';
 
@@ -91,9 +91,9 @@ sort_order: 0
 export function StructuredImportPanel({ compact = false }: { compact?: boolean }) {
   const [state, action, pending] = useActionState<StructuredImportState, FormData>(importStructuredMarkdownAction, {});
   const [copied, setCopied] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [fileName, setFileName] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function copyPrompt() {
     await navigator.clipboard.writeText(photoToMarkdownPrompt);
@@ -102,33 +102,33 @@ export function StructuredImportPanel({ compact = false }: { compact?: boolean }
   }
 
   return <section id="ai-structured-import" className="atlas-card scroll-mt-24 overflow-hidden border-blue-100">
-    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><Sparkles className="size-4" /></div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-slate-900">学习资料 Markdown 导入</h2>
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] text-blue-600">教材 · 章节 · 知识点 · 公式</span>
+            <h2 className="text-[15px] font-semibold text-slate-900">学习资料 Markdown 导入</h2>
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-600">教材 · 章节 · 知识点 · 公式</span>
           </div>
           <p className="mt-0.5 text-xs text-slate-400">复制唯一的总提示词，让 AI 根据照片生成 .md；上传后自动拆分到对应板块。</p>
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
         <button type="button" onClick={copyPrompt} className="atlas-button-secondary h-8 px-3 text-xs">{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? '已复制' : '复制总提示词'}</button>
-        <button type="button" onClick={() => setImportOpen((value) => !value)} className="atlas-button-primary h-8 px-3 text-xs"><FileUp className="size-3.5" />{importOpen ? '收起' : '上传 Markdown'}</button>
+        <button type="button" onClick={() => fileInputRef.current?.click()} className="atlas-button-primary h-8 px-3 text-xs"><FileUp className="size-3.5" />选择 Markdown</button>
       </div>
     </div>
 
-    {importOpen ? <form action={action} className="border-t border-blue-50 bg-blue-50/20 p-4 sm:p-5">
+    <form action={action} className="border-t border-blue-50 bg-blue-50/20 p-4 sm:p-5">
       <input type="hidden" name="scope" value="all" />
-      <label className="grid min-h-44 cursor-pointer place-items-center rounded-2xl border border-dashed border-blue-200 bg-white p-5 text-center transition hover:border-blue-300 hover:bg-blue-50/30">
+      <label className="grid min-h-40 cursor-pointer place-items-center rounded-2xl border border-dashed border-blue-200 bg-white p-5 text-center transition hover:border-blue-300 hover:bg-blue-50/30">
         <div>
           <div className="mx-auto grid size-11 place-items-center rounded-2xl bg-blue-50 text-blue-600"><FileUp className="size-5" /></div>
           <div className="mt-3 text-sm font-semibold text-slate-700">上传 AI 生成的 Markdown</div>
           <div className="mt-1 text-[11px] text-slate-400">点击选择 .md 文件，最大 1MB</div>
           <span className="mt-3 inline-flex h-8 items-center rounded-lg bg-blue-50 px-3 text-xs font-semibold text-blue-700">{fileName || '选择文件'}</span>
         </div>
-        <input name="markdownFile" type="file" accept=".md,text/markdown,text/plain" className="sr-only" onChange={(event) => setFileName(event.target.files?.[0]?.name || '')} />
+        <input ref={fileInputRef} name="markdownFile" type="file" accept=".md,text/markdown,text/plain" className="sr-only" onChange={(event) => setFileName(event.target.files?.[0]?.name || '')} />
       </label>
 
       <button type="button" onClick={() => setPasteOpen((value) => !value)} className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 transition hover:text-blue-600"><ClipboardPaste className="size-3.5" />{pasteOpen ? '收起文本粘贴' : '没有文件？也可以直接粘贴 Markdown 文本'}</button>
@@ -140,6 +140,6 @@ export function StructuredImportPanel({ compact = false }: { compact?: boolean }
         <span className="text-[10px] text-slate-400">无需预建章节；系统会按 book 与 chapter_path 自动建立目录。</span>
         <button disabled={pending} className="atlas-button-primary h-8 shrink-0 px-3 text-xs disabled:cursor-wait disabled:opacity-60">{pending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}{pending ? '正在分析并导入…' : '分析并导入结构文件'}</button>
       </div>
-    </form> : null}
+    </form>
   </section>;
 }
