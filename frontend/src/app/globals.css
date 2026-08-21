@@ -177,6 +177,25 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .atlas-memory-study .atlas-math-print p .katex { font-size: 0.98em; }
 
+.atlas-memory-document .atlas-markdown { font-size: 0.95rem; line-height: 1.78; }
+.atlas-memory-document .atlas-markdown p,
+.atlas-memory-document .atlas-markdown ul,
+.atlas-memory-document .atlas-markdown ol,
+.atlas-memory-document .atlas-markdown blockquote,
+.atlas-memory-document .atlas-markdown pre,
+.atlas-memory-document .atlas-markdown table { margin: 0.4em 0; }
+.atlas-memory-document .atlas-math-print .katex-display {
+  margin: 0.45rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.35rem 0;
+}
+.atlas-memory-document .atlas-math-print .katex-display > .katex {
+  font-size: clamp(0.98rem, 1.15vw, 1.16rem);
+  line-height: 1.45;
+}
+
 @media (max-width: 640px) {
   .atlas-math-print .katex-display { margin: 1rem 0; padding: 1.1rem 1rem; }
   .atlas-memory-study .atlas-math-print .katex-display { margin: 0.6rem 0; padding: 0.75rem 0.8rem; }

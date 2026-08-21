@@ -41,11 +41,15 @@ export function inferMemoryChapter(category: string) {
 
 export function memoryChapterFor(card: Pick<MemoryChapterCard, 'category' | 'chapter'>) {
   const inferred = inferMemoryChapter(card.category);
-  const title = card.chapter?.trim() || inferred.title;
+  const rawTitle = card.chapter?.trim() || inferred.title;
+  const match = rawTitle.match(chapterPattern);
+  const chapterNumber = match ? chineseNumber(match[1]) : null;
+  const suffix = match ? rawTitle.slice((match.index || 0) + match[0].length).trim().replace(/^[·、：:\-—\s]+/, '') : '';
+  const title = chapterNumber === null ? rawTitle : `第${chapterNumber}章${suffix ? ` ${suffix}` : ''}`;
   return {
     title,
     source: inferred.source,
-    key: `${inferred.source.toLocaleLowerCase()}\u0000${title.toLocaleLowerCase()}`,
+    key: chapterNumber === null ? `title:${title.toLocaleLowerCase()}` : `chapter:${chapterNumber}`,
   };
 }
 
@@ -71,6 +75,7 @@ export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
     const existing = byChapter.get(chapter.key);
     if (existing) {
       existing.cards.push(card);
+      if (chapter.title.length > existing.title.length) existing.title = chapter.title;
       if (!existing.chapterOrder && card.chapterOrder) existing.chapterOrder = card.chapterOrder;
     } else {
       byChapter.set(chapter.key, { ...chapter, chapterOrder: card.chapterOrder, cards: [card] });

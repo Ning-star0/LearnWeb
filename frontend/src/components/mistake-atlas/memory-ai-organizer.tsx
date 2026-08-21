@@ -4,7 +4,7 @@ import { ArrowRight, Bot, LoaderCircle, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
-export function MemoryAiOrganizer({ enabled }: { enabled: boolean }) {
+export function MemoryAiOrganizer({ enabled, compact = false }: { enabled: boolean; compact?: boolean }) {
   const [knowledge, setKnowledge] = useState('');
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
@@ -34,7 +34,7 @@ export function MemoryAiOrganizer({ enabled }: { enabled: boolean }) {
     }
   }
 
-  return <details className="group atlas-card mb-5 overflow-hidden border-violet-100">
+  return <details className={`group overflow-hidden border border-violet-100 bg-white ${compact ? 'rounded-xl' : 'atlas-card mb-5'}`}>
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-slate-700 hover:bg-violet-50/40">
       <span className="flex items-center gap-2"><Bot className="size-4 text-violet-600" />用 DeepSeek 补充并智能归位</span>
       <span className="font-normal text-slate-400">会先对照现有章节和相关条目</span>
