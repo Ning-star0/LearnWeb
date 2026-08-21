@@ -154,6 +154,8 @@ model MemoryCard {
   kind            MemoryCardKind @default(FORMULA)
   title           String
   category        String
+  chapter         String?
+  chapterOrder    Int            @default(0)
   contentMarkdown String
   summary         String?
   tags            String[]
@@ -171,6 +173,7 @@ model MemoryCard {
 
   @@index([subjectId, kind])
   @@index([subjectId, code])
+  @@index([subjectId, chapterOrder, sortOrder])
   @@index([subjectId, showOnHome, pinned, sortOrder])
 }
 

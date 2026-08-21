@@ -1,0 +1,86 @@
+const chapterPattern = /第\s*([0-9〇零一二三四五六七八九十百两]+)\s*(章|讲|单元|篇)/i;
+
+export type MemoryChapterCard = {
+  id: string;
+  code: string;
+  category: string;
+  chapter: string | null;
+  chapterOrder: number;
+  sortOrder: number;
+};
+
+function splitCategory(category: string) {
+  return category.split(/\s*\/\s*/).map((item) => item.trim()).filter(Boolean);
+}
+
+function chineseNumber(raw: string): number {
+  if (/^\d+$/.test(raw)) return Number(raw);
+  const digits: Record<string, number> = { 〇: 0, 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  if (raw === '十') return 10;
+  if (raw.includes('百')) {
+    const [hundreds, remainder = ''] = raw.split('百');
+    return (digits[hundreds] || 1) * 100 + (remainder ? chineseNumber(remainder) : 0);
+  }
+  if (raw.includes('十')) {
+    const [tens, ones = ''] = raw.split('十');
+    return (tens ? digits[tens] : 1) * 10 + (ones ? digits[ones] : 0);
+  }
+  return raw.split('').reduce((value, character) => value * 10 + (digits[character] ?? 0), 0);
+}
+
+export function inferMemoryChapter(category: string) {
+  const parts = splitCategory(category);
+  const matchedIndex = parts.findIndex((part) => chapterPattern.test(part));
+  const chapterIndex = matchedIndex >= 0 ? matchedIndex : Math.min(1, Math.max(0, parts.length - 1));
+  const title = parts[chapterIndex] || '未分章内容';
+  return {
+    title,
+    source: chapterIndex > 0 ? parts.slice(0, chapterIndex).join(' / ') : '',
+  };
+}
+
+export function memoryChapterFor(card: Pick<MemoryChapterCard, 'category' | 'chapter'>) {
+  const inferred = inferMemoryChapter(card.category);
+  const title = card.chapter?.trim() || inferred.title;
+  return {
+    title,
+    source: inferred.source,
+    key: `${inferred.source.toLocaleLowerCase()}\u0000${title.toLocaleLowerCase()}`,
+  };
+}
+
+function detectedChapterOrder(title: string) {
+  const match = title.match(chapterPattern);
+  return match ? chineseNumber(match[1]) * 10 : Number.MAX_SAFE_INTEGER;
+}
+
+export function compareMemoryCards<T extends Pick<MemoryChapterCard, 'sortOrder' | 'code'>>(left: T, right: T) {
+  return left.sortOrder - right.sortOrder || left.code.localeCompare(right.code, 'zh-CN');
+}
+
+export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
+  const byChapter = new Map<string, {
+    key: string;
+    title: string;
+    source: string;
+    chapterOrder: number;
+    cards: T[];
+  }>();
+  for (const card of cards) {
+    const chapter = memoryChapterFor(card);
+    const existing = byChapter.get(chapter.key);
+    if (existing) {
+      existing.cards.push(card);
+      if (!existing.chapterOrder && card.chapterOrder) existing.chapterOrder = card.chapterOrder;
+    } else {
+      byChapter.set(chapter.key, { ...chapter, chapterOrder: card.chapterOrder, cards: [card] });
+    }
+  }
+  return [...byChapter.values()]
+    .map((chapter) => ({ ...chapter, cards: chapter.cards.sort(compareMemoryCards) }))
+    .sort((left, right) => {
+      const leftOrder = left.chapterOrder || detectedChapterOrder(left.title);
+      const rightOrder = right.chapterOrder || detectedChapterOrder(right.title);
+      return leftOrder - rightOrder || left.title.localeCompare(right.title, 'zh-CN');
+    });
+}

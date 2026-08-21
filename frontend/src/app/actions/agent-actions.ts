@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
+import { groupMemoryCards, inferMemoryChapter, memoryChapterFor } from '@/lib/memory-chapters';
 import { prisma } from '@/lib/prisma';
 import { encryptSecret } from '@/lib/secret-box';
 
@@ -124,14 +125,44 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
     const parsed = z.object({
       title: z.string().min(1).max(160),
       category: z.string().min(1).max(80),
+      chapter: z.string().min(1).max(120).optional(),
+      chapterOrder: z.number().int().min(-9999).max(9999).default(0),
       contentMarkdown: z.string().min(1).max(100_000),
       summary: z.string().max(300).nullable().optional(),
       tags: z.array(z.string().max(50)).max(20).default([]),
       kind: z.enum(['FORMULA', 'TECHNIQUE', 'MEMORY']).default('FORMULA'),
+      sortOrder: z.number().int().min(-9999).max(9999).default(0),
+      insertAfterCode: z.string().max(30).nullable().optional(),
     }).parse(proposal.payload);
     const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+    const chapter = parsed.chapter || inferMemoryChapter(parsed.category).title;
+    const allCards = await prisma.memoryCard.findMany({ where: { subjectId: subject.id } });
+    const chapterKey = memoryChapterFor({ category: parsed.category, chapter }).key;
+    const siblings = groupMemoryCards(allCards).find((item) => item.key === chapterKey)?.cards || [];
+    const anchorIndex = parsed.insertAfterCode
+      ? siblings.findIndex((item) => item.code === parsed.insertAfterCode)
+      : -1;
+    const insertIndex = anchorIndex >= 0
+      ? anchorIndex + 1
+      : parsed.sortOrder
+        ? siblings.findIndex((item) => item.sortOrder > parsed.sortOrder)
+        : siblings.length;
+    const safeInsertIndex = insertIndex < 0 ? siblings.length : insertIndex;
+    const cardData = {
+      title: parsed.title,
+      category: parsed.category,
+      chapterOrder: parsed.chapterOrder,
+      contentMarkdown: parsed.contentMarkdown,
+      summary: parsed.summary,
+      tags: parsed.tags,
+      kind: parsed.kind,
+    };
     await prisma.$transaction([
-      prisma.memoryCard.create({ data: { subjectId: subject.id, ...parsed } }),
+      ...siblings.map((item, index) => prisma.memoryCard.update({
+        where: { id: item.id },
+        data: { sortOrder: (index + (index >= safeInsertIndex ? 2 : 1)) * 10 },
+      })),
+      prisma.memoryCard.create({ data: { subjectId: subject.id, ...cardData, chapter, sortOrder: (safeInsertIndex + 1) * 10 } }),
       prisma.agentProposal.update({ where: { id: proposalId }, data: { status: 'EXECUTED', decidedAt, executedAt: decidedAt } }),
     ]);
   } else {
