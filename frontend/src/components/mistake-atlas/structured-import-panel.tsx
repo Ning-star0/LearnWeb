@@ -81,6 +81,7 @@ sort_order: 0
 - chapter_path 只包含照片或目录页上明确出现的教材层级。像“凑微分法”“等价无穷小”“左右极限”这类具体概念、方法或技巧，如果不是教材目录中明确印出的节标题，应只写成 knowledge_point，不得再放进 chapter_path。
 - knowledge_point 的 name 不得与 chapter_path 最后一项重复；如果两者相同，说明你误把知识点当成了目录，请从 chapter_path 中删掉最后一项。
 - 重复出现的同一公式只保留一张卡片；不同适用条件必须分别写清楚。
+- 正文按连续文档排版，禁止在内容结尾或公式之间添加 ---、***、___ 等 Markdown 横线。
 - category 直接用“书名 / 完整章节路径”拼接，它只是卡片上的来源文字。
 - 如果照片跨越多个章节，分别输出对应的 chapter、knowledge_point 和 memory_card。
 - 我如果一次提供多张连续照片，要合并理解后输出同一个 Markdown 文件。

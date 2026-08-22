@@ -15,6 +15,7 @@ import { MemoryAiOrganizer } from '@/components/mistake-atlas/memory-ai-organize
 import { QuestionFilterSelect } from '@/components/mistake-atlas/question-filter-select';
 import { getAiProviderConfig } from '@/lib/ai-provider';
 import { groupMemoryCards, inferMemoryChapter } from '@/lib/memory-chapters';
+import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { prisma } from '@/lib/prisma';
 
 type EditableMemoryCard = {
@@ -59,7 +60,7 @@ function MemoryForm({ card }: { card?: EditableMemoryCard }) {
 function titleAlreadyInBody(title: string, markdown: string) {
   const normalize = (value: string) => value.replace(/[$#*_`\\\s：:，,。.!！?？、-]/g, '').toLocaleLowerCase();
   const normalizedTitle = normalize(title);
-  return normalizedTitle.length > 1 && normalize(markdown.slice(0, 240)).includes(normalizedTitle);
+  return normalizedTitle.length > 1 && normalize(cleanMemoryMarkdown(markdown).slice(0, 240)).includes(normalizedTitle);
 }
 
 export default async function MemoryPage({ searchParams }: { searchParams: Promise<{ q?: string; kind?: string }> }) {
@@ -109,13 +110,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
       </div>
     </details>
 
-    {chapters.length ? <div className="grid items-start gap-5 xl:grid-cols-[190px_minmax(0,1fr)]">
-      <aside className="sticky top-4 hidden border-r border-slate-200 pr-4 xl:block">
-        <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">目录</div>
-        <nav className="max-h-[calc(100vh-6rem)] overflow-y-auto">{chapters.map((chapter, index) => <a key={chapter.key} href={`#memory-chapter-${index + 1}`} className="block border-l-2 border-transparent px-2 py-2 text-xs leading-5 text-slate-500 transition hover:border-blue-400 hover:bg-blue-50/50 hover:text-blue-700"><span className="block font-medium">{chapter.title}</span><span className="text-[10px] text-slate-400">{chapter.cards.length} 条</span></a>)}</nav>
-      </aside>
-
-      <main className="min-w-0 space-y-7">{chapters.map((chapter, chapterIndex) => <section id={`memory-chapter-${chapterIndex + 1}`} key={chapter.key} className="scroll-mt-4 rounded-sm border border-slate-200 bg-white shadow-sm">
+    {chapters.length ? <main className="min-w-0 space-y-7">{chapters.map((chapter, chapterIndex) => <section id={`memory-chapter-${chapterIndex + 1}`} key={chapter.key} className="scroll-mt-4 rounded-sm border border-slate-200 bg-white shadow-sm">
         <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5 sm:px-10">
           <div><div className="text-[10px] tracking-[0.12em] text-slate-400">{chapter.cards.length} 条内容</div><h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-slate-950">{chapter.title}</h2></div>
           <div className="flex shrink-0 items-center gap-1 text-slate-300">
@@ -132,10 +127,10 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
           </div>
         </header>
 
-        <div className="px-6 py-5 sm:px-10 sm:py-7">{chapter.cards.map((card, cardIndex) => <article id={`memory-${card.id}`} key={card.id} className="group/entry scroll-mt-20 border-t border-slate-100 py-5 first:border-0 first:pt-0 last:pb-0">
+        <div className="px-6 py-5 sm:px-10 sm:py-7">{chapter.cards.map((card, cardIndex) => <article id={`memory-${card.id}`} key={card.id} className="group/entry scroll-mt-20 py-2.5 first:pt-0 last:pb-0">
           {!titleAlreadyInBody(card.title, card.contentMarkdown) ? <div className="mb-1 text-[11px] text-slate-400">{card.title}</div> : null}
           {card.summary ? <p className="mb-1 border-l-2 border-amber-200 pl-2 text-[11px] leading-5 text-slate-500">{card.summary}</p> : null}
-          <div className="atlas-memory-study atlas-memory-document overflow-x-auto"><MarkdownContent>{card.contentMarkdown}</MarkdownContent></div>
+          <div className="atlas-memory-study atlas-memory-document overflow-x-auto"><MarkdownContent>{cleanMemoryMarkdown(card.contentMarkdown)}</MarkdownContent></div>
 
           <div className="mt-1 flex min-h-6 items-center justify-end gap-1 text-[10px] text-slate-300 opacity-30 transition group-hover/entry:opacity-100 focus-within:opacity-100">
             <form action={moveMemoryCardAction.bind(null, card.id, 'up')}><button disabled={cardIndex === 0} title="上移" className="grid size-6 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowUp className="size-3" /></button></form>
@@ -146,7 +141,6 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
             </details>
           </div>
         </article>)}</div>
-      </section>)}</main>
-    </div> : <div className="grid min-h-48 place-items-center rounded-sm border border-dashed border-slate-300 bg-white p-8 text-center"><div><h2 className="font-semibold text-slate-700">手册还是空的</h2><p className="mt-2 text-sm text-slate-400">打开上方工具，补充第一段正文。</p></div></div>}
+      </section>)}</main> : <div className="grid min-h-48 place-items-center rounded-sm border border-dashed border-slate-300 bg-white p-8 text-center"><div><h2 className="font-semibold text-slate-700">手册还是空的</h2><p className="mt-2 text-sm text-slate-400">打开上方工具，补充第一段正文。</p></div></div>}
   </div>;
 }

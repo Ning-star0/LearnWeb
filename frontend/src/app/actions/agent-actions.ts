@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
 import { groupMemoryCards, inferMemoryChapter, memoryChapterFor } from '@/lib/memory-chapters';
+import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { prisma } from '@/lib/prisma';
 import { encryptSecret } from '@/lib/secret-box';
 
@@ -152,7 +153,7 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
       title: parsed.title,
       category: parsed.category,
       chapterOrder: parsed.chapterOrder,
-      contentMarkdown: parsed.contentMarkdown,
+      contentMarkdown: cleanMemoryMarkdown(parsed.contentMarkdown),
       summary: parsed.summary,
       tags: parsed.tags,
       kind: parsed.kind,

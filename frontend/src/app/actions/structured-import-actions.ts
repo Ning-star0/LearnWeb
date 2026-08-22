@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { parseStructuredMarkdownBatch } from '@/lib/imports/structured-markdown';
 import { inferMemoryChapter } from '@/lib/memory-chapters';
+import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { prisma } from '@/lib/prisma';
 
 export type StructuredImportState = {
@@ -137,7 +138,7 @@ export async function importStructuredMarkdownAction(
             category: record.category,
             chapter: existing?.chapter || inferredChapter.title,
             chapterOrder: existing?.chapterOrder || 0,
-            contentMarkdown: record.contentMarkdown,
+            contentMarkdown: cleanMemoryMarkdown(record.contentMarkdown),
             summary: record.summary,
             tags: record.tags,
             pinned: record.pinned,

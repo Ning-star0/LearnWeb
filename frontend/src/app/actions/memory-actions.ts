@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { groupMemoryCards, inferMemoryChapter, memoryChapterFor } from '@/lib/memory-chapters';
+import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { memoryDateKey, nextMemoryReviewAt } from '@/lib/memory-schedule';
 import { prisma } from '@/lib/prisma';
 
@@ -26,7 +27,7 @@ function parseData(formData: FormData) {
   const title = text(formData, 'title').slice(0, 160);
   const category = text(formData, 'category').slice(0, 80);
   const chapter = (text(formData, 'chapter').slice(0, 120) || inferMemoryChapter(category).title);
-  const contentMarkdown = text(formData, 'contentMarkdown').slice(0, 100_000);
+  const contentMarkdown = cleanMemoryMarkdown(text(formData, 'contentMarkdown')).slice(0, 100_000);
   const summary = text(formData, 'summary').slice(0, 300) || null;
   if (!title || !category || !contentMarkdown) {
     throw new Error('标题、分类和正文不能为空。');
