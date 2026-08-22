@@ -103,8 +103,9 @@ export function AppShell({ children, site, user, subjects, counts }: {
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(pathname.startsWith('/memory'));
-  const toggleCollapsed = () => setCollapsed((value) => !value);
+  const [sidebarOverride, setSidebarOverride] = useState<{ pathname: string; collapsed: boolean } | null>(null);
+  const collapsed = sidebarOverride?.pathname === pathname ? sidebarOverride.collapsed : pathname.startsWith('/memory');
+  const toggleCollapsed = () => setSidebarOverride({ pathname, collapsed: !collapsed });
   const practiceMode = /^\/questions\/[^/]+$/.test(pathname) && pathname !== '/questions/new' && pathname !== '/questions/import';
   return (
     <div className="min-h-screen bg-[var(--atlas-canvas)] transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ '--atlas-blue': site.brandColor, '--sidebar-width': collapsed ? '76px' : '272px' } as React.CSSProperties}>
