@@ -5,9 +5,9 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
   ArchiveRestore, BarChart3, BookMarked, BookOpenCheck, BrainCircuit, CalendarCheck2,
-  CheckCircle2, ChevronDown, CircleAlert, Cpu, DatabaseBackup, FileUp, Languages,
+  CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Cpu, DatabaseBackup, FileUp, Languages,
   Landmark, LayoutDashboard, LibraryBig, ListChecks, LogOut, Menu,
-  PanelLeftClose, PanelLeftOpen, Search, Settings2, Sigma, Tags, X,
+  Search, Settings2, Sigma, Tags, X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { logoutAction } from '@/app/actions/auth-actions';
@@ -54,19 +54,19 @@ function NavItem({ item, pathname, onNavigate, count, collapsed = false }: {
   );
 }
 
-function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed = false, onToggle }: {
+function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed = false }: {
   pathname: string; onNavigate: () => void;
   site: { name: string; subtitle: string };
   user: { username: string; displayName: string };
   subjects: SubjectItem[]; counts: { review: number; repeated: number };
-  collapsed?: boolean; onToggle?: () => void;
+  collapsed?: boolean;
 }) {
   const [subjectsOpen, setSubjectsOpen] = useState(false);
   return (
     <div className="flex h-full flex-col bg-white">
       <div className={`flex h-20 items-center border-b border-slate-100 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
-        {!collapsed ? <><Image src="/api/site-icon" alt="" width={40} height={40} unoptimized className="size-10 rounded-xl object-cover shadow-sm" /><div className="min-w-0 flex-1"><div className="truncate font-serif text-lg font-semibold tracking-tight text-slate-950">{site.name}</div><div className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">{site.subtitle}</div></div></> : null}
-        {onToggle ? <button type="button" onClick={onToggle} title={collapsed ? '展开侧栏' : '收起侧栏'} className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">{collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}</button> : null}
+        <Image src="/api/site-icon" alt="" width={40} height={40} unoptimized className={`${collapsed ? 'size-9' : 'size-10'} rounded-xl object-cover shadow-sm`} />
+        {!collapsed ? <div className="min-w-0 flex-1"><div className="truncate font-serif text-lg font-semibold tracking-tight text-slate-950">{site.name}</div><div className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">{site.subtitle}</div></div> : null}
       </div>
 
       <div className={`border-b border-slate-100 py-3 ${collapsed ? 'px-2' : 'px-4'}`}>
@@ -103,13 +103,18 @@ export function AppShell({ children, site, user, subjects, counts }: {
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [sidebarOverride, setSidebarOverride] = useState<{ pathname: string; collapsed: boolean } | null>(null);
-  const collapsed = sidebarOverride?.pathname === pathname ? sidebarOverride.collapsed : pathname.startsWith('/memory');
-  const toggleCollapsed = () => setSidebarOverride({ pathname, collapsed: !collapsed });
+  const [collapsed, setCollapsed] = useState(false);
+  const toggleCollapsed = () => setCollapsed((value) => !value);
   const practiceMode = /^\/questions\/[^/]+$/.test(pathname) && pathname !== '/questions/new' && pathname !== '/questions/import';
+  const formulaDocumentMode = pathname.startsWith('/memory');
   return (
-    <div className="min-h-screen bg-[var(--atlas-canvas)] transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ '--atlas-blue': site.brandColor, '--sidebar-width': collapsed ? '76px' : '272px' } as React.CSSProperties}>
-      <aside className="hidden border-r border-slate-200 lg:sticky lg:top-0 lg:block lg:h-screen"><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} collapsed={collapsed} onToggle={toggleCollapsed} /></aside>
+    <div className={`min-h-screen bg-[var(--atlas-canvas)] lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)] ${formulaDocumentMode ? '' : 'transition-[grid-template-columns] duration-200'}`} style={{ '--atlas-blue': site.brandColor, '--sidebar-width': collapsed ? '76px' : '272px' } as React.CSSProperties}>
+      <aside className="relative hidden border-r border-slate-200 lg:sticky lg:top-0 lg:block lg:h-screen">
+        <Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} collapsed={collapsed} />
+        <button type="button" onClick={toggleCollapsed} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-label={collapsed ? '展开侧栏' : '收起侧栏'} className="absolute right-0 top-1/2 z-20 grid h-11 w-6 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:border-blue-200 hover:text-blue-600">
+          {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronLeft className="size-3.5" />}
+        </button>
+      </aside>
       {open ? <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="关闭导航" className="absolute inset-0 bg-slate-950/30" onClick={() => setOpen(false)} /><aside className="relative h-full w-[286px] shadow-2xl"><button aria-label="关闭导航" className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => setOpen(false)}><X className="size-5" /></button><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} /></aside></div> : null}
       <div className="min-w-0">
         <header className={practiceMode ? 'sticky top-0 z-30 flex h-12 items-center border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:hidden' : 'sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:px-8'}>
