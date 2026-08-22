@@ -9,6 +9,10 @@ export type MemoryChapterCard = {
   sortOrder: number;
 };
 
+export type MemorySectionCard = MemoryChapterCard & {
+  title: string;
+};
+
 function splitCategory(category: string) {
   return category.split(/\s*\/\s*/).map((item) => item.trim()).filter(Boolean);
 }
@@ -88,4 +92,32 @@ export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
       const rightOrder = right.chapterOrder || detectedChapterOrder(right.title);
       return leftOrder - rightOrder || left.title.localeCompare(right.title, 'zh-CN');
     });
+}
+
+function memorySectionTitle(card: MemorySectionCard) {
+  const parts = splitCategory(card.category);
+  const chapterIndex = parts.findIndex((part) => chapterPattern.test(part));
+  const categoryTitle = chapterIndex >= 0 ? parts.at(-1) || '' : '';
+  const hasSectionAfterChapter = chapterIndex >= 0 && chapterIndex < parts.length - 1;
+
+  if (categoryTitle.includes('基本积分')) return '基本积分公式';
+  if (categoryTitle.includes('凑微分')) return '凑微分与换元';
+  if (categoryTitle.includes('奇偶性')) return '函数奇偶性与积分性质';
+  if (categoryTitle.includes('周期函数') || categoryTitle.includes('周期性')) return '周期函数与积分性质';
+  if (/华里士/.test(card.title)) return '华里士公式';
+  if (/定积分/.test(card.title)) return '定积分常用结论';
+  if (hasSectionAfterChapter) return categoryTitle;
+  return '本章公式与结论';
+}
+
+export function groupMemorySections<T extends MemorySectionCard>(cards: T[]) {
+  const sections: Array<{ key: string; title: string; cards: T[] }> = [];
+  for (const card of cards) {
+    const title = memorySectionTitle(card);
+    const key = title.toLocaleLowerCase();
+    const existing = sections.find((section) => section.key === key);
+    if (existing) existing.cards.push(card);
+    else sections.push({ key, title, cards: [card] });
+  }
+  return sections;
 }

@@ -177,7 +177,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .atlas-memory-study .atlas-math-print p .katex { font-size: 0.98em; }
 
-.atlas-memory-document .atlas-markdown { font-size: 0.95rem; line-height: 1.78; }
+.atlas-memory-paper { border-radius: 0.2rem; }
+.atlas-memory-section + .atlas-memory-section { margin-top: 2.6rem; }
+.atlas-memory-flow { column-count: 1; column-gap: 3rem; }
+.atlas-memory-entry {
+  display: inline-block;
+  width: 100%;
+  margin: 0 0 1.45rem;
+  break-inside: avoid;
+  vertical-align: top;
+}
+.atlas-memory-entry-wide { column-span: all; }
+.atlas-memory-document .atlas-markdown { color: #111827; font-size: 0.95rem; line-height: 1.78; }
 .atlas-memory-document .atlas-markdown p,
 .atlas-memory-document .atlas-markdown ul,
 .atlas-memory-document .atlas-markdown ol,
@@ -192,8 +203,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
   padding: 0.35rem 0;
 }
 .atlas-memory-document .atlas-math-print .katex-display > .katex {
+  color: #111827;
   font-size: clamp(0.98rem, 1.15vw, 1.16rem);
   line-height: 1.45;
+}
+
+@media (min-width: 1180px) {
+  .atlas-memory-flow { column-count: 2; }
 }
 
 @media (max-width: 640px) {

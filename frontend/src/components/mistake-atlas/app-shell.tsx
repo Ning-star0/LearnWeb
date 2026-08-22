@@ -103,7 +103,7 @@ export function AppShell({ children, site, user, subjects, counts }: {
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(pathname.startsWith('/memory'));
   const toggleCollapsed = () => setCollapsed((value) => !value);
   const practiceMode = /^\/questions\/[^/]+$/.test(pathname) && pathname !== '/questions/new' && pathname !== '/questions/import';
   return (
