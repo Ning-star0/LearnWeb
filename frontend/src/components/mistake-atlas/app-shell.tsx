@@ -66,7 +66,7 @@ function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed
     <div className="flex h-full flex-col bg-white">
       <div className={`flex h-20 items-center border-b border-slate-100 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         {!collapsed ? <><Image src="/api/site-icon" alt="" width={40} height={40} unoptimized className="size-10 rounded-xl object-cover shadow-sm" /><div className="min-w-0 flex-1"><div className="truncate font-serif text-lg font-semibold tracking-tight text-slate-950">{site.name}</div><div className="truncate text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">{site.subtitle}</div></div></> : null}
-        {onToggle ? <button type="button" onClick={onToggle} title={collapsed ? '展开侧栏' : '收起侧栏'} className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">{collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}</button> : null}
+        {onToggle ? <button type="button" onClick={onToggle} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-label={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed} className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">{collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}</button> : null}
       </div>
 
       <div className={`border-b border-slate-100 py-3 ${collapsed ? 'px-2' : 'px-4'}`}>
@@ -106,14 +106,17 @@ export function AppShell({ children, site, user, subjects, counts }: {
   const [collapsed, setCollapsed] = useState(false);
   const toggleCollapsed = () => setCollapsed((value) => !value);
   const practiceMode = /^\/questions\/[^/]+$/.test(pathname) && pathname !== '/questions/new' && pathname !== '/questions/import';
+  const memoryMode = pathname.startsWith('/memory');
+  const searchAction = memoryMode ? '/memory' : '/questions';
+  const searchPlaceholder = memoryMode ? '搜索章节、公式、技巧或标签' : '搜索题号、标题、知识点或错因';
   return (
-    <div className="min-h-screen bg-[var(--atlas-canvas)] transition-[grid-template-columns] duration-200 ease-out lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ '--atlas-blue': site.brandColor, '--sidebar-width': collapsed ? '76px' : '272px' } as React.CSSProperties}>
+    <div className="min-h-screen overflow-x-clip bg-[var(--atlas-canvas)] transition-[grid-template-columns] duration-150 ease-out motion-reduce:transition-none lg:grid lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)] lg:will-change-[grid-template-columns]" style={{ '--atlas-blue': site.brandColor, '--sidebar-width': collapsed ? '76px' : '272px' } as React.CSSProperties}>
       <aside className="hidden border-r border-slate-200 lg:sticky lg:top-0 lg:block lg:h-screen"><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} collapsed={collapsed} onToggle={toggleCollapsed} /></aside>
       {open ? <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="关闭导航" className="absolute inset-0 bg-slate-950/30" onClick={() => setOpen(false)} /><aside className="relative h-full w-[286px] shadow-2xl"><button aria-label="关闭导航" className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => setOpen(false)}><X className="size-5" /></button><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} /></aside></div> : null}
       <div className="min-w-0">
         <header className={practiceMode ? 'sticky top-0 z-30 flex h-12 items-center border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:hidden' : 'sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:px-8'}>
           <button aria-label="打开导航" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)}><Menu className="size-5" /></button>
-          {!practiceMode ? <form action="/questions" className="relative hidden w-full max-w-xl md:block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input name="q" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-[var(--atlas-blue)] focus:bg-white focus:ring-2 focus:ring-blue-100" placeholder="搜索题号、标题、知识点或错因" /></form> : <span className="ml-2 text-xs font-medium text-slate-500">专注做题</span>}
+          {!practiceMode ? <form action={searchAction} className="relative hidden w-full max-w-xl md:block"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input name="q" aria-label={searchPlaceholder} className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-[var(--atlas-blue)] focus:bg-white focus:ring-2 focus:ring-blue-100" placeholder={searchPlaceholder} /></form> : <span className="ml-2 text-xs font-medium text-slate-500">专注做题</span>}
         </header>
         {user.mustChangePassword ? <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-center text-xs font-medium text-amber-800">首次登录必须先修改初始密码，修改后所有设备会重新验证。</div> : null}
         <main className={`mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-8 ${practiceMode ? 'py-2 lg:py-3' : 'py-5 lg:py-6'}`}>{children}</main>

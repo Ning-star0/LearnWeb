@@ -75,7 +75,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   ]);
   const chapters = groupMemoryCards(cards);
 
-  return <div className="-mt-1 pb-6">
+  return <div className="mx-auto -mt-1 w-full max-w-[1180px] pb-6">
     <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">公式与技巧手册</h1>
@@ -108,8 +108,8 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
         <header className="flex items-start justify-between gap-4 border-b-2 border-blue-600 px-6 py-5 sm:px-10">
           <div><div className="text-[10px] tracking-[0.12em] text-blue-500">CHAPTER {String(chapterIndex + 1).padStart(2, '0')} · {chapter.cards.length} 条内容</div><h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">{chapter.title}</h2></div>
           <div className="flex shrink-0 items-center gap-1 text-slate-300">
-            <form action={moveMemoryChapterAction.bind(null, chapter.cards[0].id, 'up')}><button disabled={chapterIndex === 0} title="整章上移" className="grid size-7 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowUp className="size-3.5" /></button></form>
-            <form action={moveMemoryChapterAction.bind(null, chapter.cards[0].id, 'down')}><button disabled={chapterIndex === chapters.length - 1} title="整章下移" className="grid size-7 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowDown className="size-3.5" /></button></form>
+            <form action={moveMemoryChapterAction.bind(null, chapter.cards[0].id, 'up')}><button disabled={chapterIndex === 0} title="整章上移" aria-label={`上移${chapter.title}`} className="grid size-7 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowUp className="size-3.5" /></button></form>
+            <form action={moveMemoryChapterAction.bind(null, chapter.cards[0].id, 'down')}><button disabled={chapterIndex === chapters.length - 1} title="整章下移" aria-label={`下移${chapter.title}`} className="grid size-7 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowDown className="size-3.5" /></button></form>
             <details className="group/chapter relative">
               <summary className="cursor-pointer list-none px-1.5 py-1 text-[10px] text-slate-400 hover:text-blue-600">编辑章</summary>
               <form action={updateMemoryChapterAction.bind(null, chapter.cards.map((item) => item.id))} className="absolute right-0 z-20 mt-2 w-72 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
@@ -130,8 +130,8 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
               <div className="atlas-memory-study atlas-memory-document overflow-x-auto"><MarkdownContent>{cleanMemoryMarkdown(card.contentMarkdown)}</MarkdownContent></div>
 
               <div className="mt-1 flex min-h-6 items-center justify-end gap-1 text-[10px] text-slate-300 opacity-20 transition group-hover/entry:opacity-100 focus-within:opacity-100">
-                <form action={moveMemoryCardAction.bind(null, card.id, 'up')}><button disabled={cardIndex === 0} title="上移" className="grid size-6 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowUp className="size-3" /></button></form>
-                <form action={moveMemoryCardAction.bind(null, card.id, 'down')}><button disabled={cardIndex === chapter.cards.length - 1} title="下移" className="grid size-6 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowDown className="size-3" /></button></form>
+                <form action={moveMemoryCardAction.bind(null, card.id, 'up')}><button disabled={cardIndex === 0} title="上移" aria-label={`上移${card.title}`} className="grid size-6 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowUp className="size-3" /></button></form>
+                <form action={moveMemoryCardAction.bind(null, card.id, 'down')}><button disabled={cardIndex === chapter.cards.length - 1} title="下移" aria-label={`下移${card.title}`} className="grid size-6 place-items-center hover:text-blue-600 disabled:opacity-20"><ArrowDown className="size-3" /></button></form>
                 <details className="group/edit relative">
                   <summary className="cursor-pointer list-none px-1.5 py-1 hover:text-blue-600">编辑</summary>
                   <div className="absolute right-0 z-20 mt-2 grid w-[min(900px,calc(100vw-3rem))] gap-4 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl xl:grid-cols-[minmax(0,1fr)_150px]"><MemoryForm card={card} /><form action={deleteMemoryCardAction.bind(null, card.id)}><DangerSubmit label="删除内容" confirmText={`确定删除“${card.title}”吗？删除后无法恢复。`} /></form></div>
