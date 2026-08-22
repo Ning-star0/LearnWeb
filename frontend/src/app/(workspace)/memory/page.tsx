@@ -125,7 +125,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
           <h3 className="mb-5 flex items-baseline gap-2 font-serif text-xl font-semibold tracking-tight text-[var(--atlas-blue)]"><span className="font-sans text-xs font-semibold tabular-nums text-blue-500">{String(sectionIndex + 1).padStart(2, '0')}</span>{section.title}</h3>
           <div className="atlas-memory-flow">{section.cards.map((card) => {
             const cardIndex = chapter.cards.findIndex((item) => item.id === card.id);
-            return <article id={`memory-${card.id}`} key={card.id} className={`atlas-memory-entry group/entry scroll-mt-20 ${card.contentMarkdown.includes('\\begin{cases}') ? 'atlas-memory-entry-wide' : ''}`}>
+            return <article id={`memory-${card.id}`} key={card.id} className="atlas-memory-entry group/entry scroll-mt-20">
               <h4 className="mb-2 font-serif text-base font-semibold text-blue-700">{card.title}</h4>
               <div className="atlas-memory-study atlas-memory-document overflow-x-auto"><MarkdownContent>{cleanMemoryMarkdown(card.contentMarkdown)}</MarkdownContent></div>
 
