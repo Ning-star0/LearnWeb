@@ -132,6 +132,87 @@ export async function updateMemoryChapterAction(cardIds: string[], formData: For
   revalidateMemory();
 }
 
+function chapterReturnUrl(raw: string) {
+  try {
+    const url = new URL(raw || '/memory', 'https://memory.local');
+    if (url.pathname !== '/memory') return '/memory?updated=1';
+    url.searchParams.delete('edit');
+    url.searchParams.set('updated', '1');
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/memory?updated=1';
+  }
+}
+
+function parseChapterMarkdown(markdown: string) {
+  const marker = /<!--\s*memory-entry:([a-z0-9_-]+)\s*-->/gi;
+  const matches = [...markdown.matchAll(marker)];
+  if (!matches.length) throw new Error('Markdown 中缺少内容分段标记，请保留每段开头的 memory-entry 标记。');
+
+  return matches.map((match, index) => {
+    const start = (match.index || 0) + match[0].length;
+    const end = matches[index + 1]?.index ?? markdown.length;
+    const section = markdown.slice(start, end).trim();
+    const lines = section.split('\n');
+    const headingIndex = lines.findIndex((line) => line.trim().length > 0);
+    const heading = headingIndex >= 0 ? lines[headingIndex].match(/^##\s+(.+)$/) : null;
+    if (!heading) throw new Error(`第 ${index + 1} 段需要以“## 标题”开头。`);
+    const title = heading[1].trim().slice(0, 160);
+    const contentMarkdown = cleanMemoryMarkdown(lines.slice(headingIndex + 1).join('\n')).slice(0, 100_000);
+    if (!title || !contentMarkdown) throw new Error(`第 ${index + 1} 段的标题和正文不能为空。`);
+    return { id: match[1], title, contentMarkdown };
+  });
+}
+
+export async function updateMemoryChapterDocumentAction(formData: FormData) {
+  await requireUser();
+  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const cardIds = [...new Set(text(formData, 'cardIds').split(',').map((item) => item.trim()).filter(Boolean))];
+  if (!cardIds.length || cardIds.length > 500) throw new Error('章节内容无效，请刷新页面后重试。');
+
+  const cards = await prisma.memoryCard.findMany({
+    where: { id: { in: cardIds }, subjectId: subject.id },
+    select: { id: true, title: true, contentMarkdown: true },
+  });
+  if (cards.length !== cardIds.length) throw new Error('章节内容已经变化，请刷新页面后重试。');
+
+  const chapter = text(formData, 'chapter').slice(0, 120);
+  const chapterOrder = Math.min(9999, Math.max(-9999, Number.parseInt(text(formData, 'chapterOrder'), 10) || 0));
+  if (!chapter) throw new Error('章节名称不能为空。');
+
+  const mode = text(formData, 'mode') === 'markdown' ? 'markdown' : 'visual';
+  const updates = mode === 'markdown'
+    ? parseChapterMarkdown(String(formData.get('chapterMarkdown') || ''))
+    : cards.map((card) => {
+      const title = text(formData, `title-${card.id}`).slice(0, 160);
+      const contentMarkdown = cleanMemoryMarkdown(String(formData.get(`content-${card.id}`) || '')).slice(0, 100_000);
+      if (!title || !contentMarkdown) throw new Error('每一段的标题和正文都不能为空。');
+      return { id: card.id, title, contentMarkdown };
+    });
+
+  const updateIds = new Set(updates.map((item) => item.id));
+  if (updates.length !== cards.length || cards.some((card) => !updateIds.has(card.id))) {
+    throw new Error('Markdown 分段与当前章节内容不一致，请保留所有分段标记。');
+  }
+
+  await prisma.$transaction([
+    ...updates.map((item) => prisma.memoryCard.update({
+      where: { id: item.id },
+      data: { title: item.title, contentMarkdown: item.contentMarkdown, chapter, chapterOrder },
+    })),
+    prisma.auditLog.create({
+      data: {
+        action: 'MEMORY_CHAPTER_DOCUMENT_UPDATED',
+        entity: 'MemoryCard',
+        entityId: cardIds[0],
+        detail: { chapter, chapterOrder, cards: updates.length, mode },
+      },
+    }),
+  ]);
+  revalidateMemory();
+  redirect(chapterReturnUrl(text(formData, 'returnTo')));
+}
+
 export async function markMemoryViewedAction(cardId: string) {
   await requireUser();
   const now = new Date();
