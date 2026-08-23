@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { createMemoryCardAction } from '@/app/actions/memory-actions';
 import { MarkdownContent } from '@/components/mistake-atlas/markdown-content';
 import { MemoryAiOrganizer } from '@/components/mistake-atlas/memory-ai-organizer';
+import { MemoryAutoLoader } from '@/components/mistake-atlas/memory-auto-loader';
 import { MemoryChapterEditor } from '@/components/mistake-atlas/memory-chapter-editor';
 import { QuestionFilterSelect } from '@/components/mistake-atlas/question-filter-select';
 import { getAiProviderConfig } from '@/lib/ai-provider';
@@ -64,7 +65,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   const requestedChapter = Number.parseInt(params.chapter || '1', 10) || 1;
   const chapterIndex = Math.min(Math.max(requestedChapter - 1, 0), Math.max(chapters.length - 1, 0));
   const activeChapter = chapters[chapterIndex];
-  const visibleLimit = Math.min(64, Math.max(MEMORY_BATCH_SIZE, Number.parseInt(params.limit || '', 10) || MEMORY_BATCH_SIZE));
+  const visibleLimit = Math.min(Math.max(MEMORY_BATCH_SIZE, activeChapter?.cards.length || 0), Math.max(MEMORY_BATCH_SIZE, Number.parseInt(params.limit || '', 10) || MEMORY_BATCH_SIZE));
   const editing = params.edit === 'chapter';
   const visibleMetadata = activeChapter?.cards.slice(0, visibleLimit) || [];
   const requestedMetadata = editing ? activeChapter?.cards || [] : visibleMetadata;
@@ -135,7 +136,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
         </article>)}</div>
       </section>)}</div>
 
-      {visibleMetadata.length < activeChapter.cards.length ? <div className="border-t border-slate-100 px-6 py-5 text-center sm:px-10"><Link href={`${memoryUrl({ limit: visibleLimit + MEMORY_BATCH_SIZE })}#${chapterAnchor}`} className="atlas-button-secondary">继续加载本章内容（剩余 {activeChapter.cards.length - visibleMetadata.length} 条）</Link></div> : null}
+      {visibleMetadata.length < activeChapter.cards.length ? <MemoryAutoLoader nextHref={memoryUrl({ limit: visibleLimit + MEMORY_BATCH_SIZE })} /> : null}
     </section></main> : <div className="grid min-h-48 place-items-center rounded-sm border border-dashed border-slate-300 bg-white p-8 text-center"><div><h2 className="font-semibold text-slate-700">手册还是空的</h2><p className="mt-2 text-sm text-slate-400">打开上方工具，补充第一段正文。</p></div></div>}
   </div>;
 }
