@@ -45,22 +45,19 @@ type MemorySearchParams = {
 
 export default async function MemoryPage({ searchParams }: { searchParams: Promise<MemorySearchParams> }) {
   const params = await searchParams;
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
   const q = (params.q || '').trim();
   const kind = Object.values(MemoryCardKind).includes(params.kind as MemoryCardKind) ? params.kind as MemoryCardKind : undefined;
   const where = {
-    subjectId: subject.id,
+    subject: { slug: 'mathematics' },
     ...(kind ? { kind } : {}),
     ...(q ? { OR: [{ code: { contains: q, mode: 'insensitive' as const } }, { title: { contains: q, mode: 'insensitive' as const } }, { chapter: { contains: q, mode: 'insensitive' as const } }, { category: { contains: q, mode: 'insensitive' as const } }, { contentMarkdown: { contains: q, mode: 'insensitive' as const } }, { tags: { has: q } }] } : {}),
   };
-  const [cardMetadata, provider] = await Promise.all([
-    prisma.memoryCard.findMany({
-      where,
-      select: { id: true, code: true, title: true, category: true, chapter: true, chapterOrder: true, sortOrder: true },
-      orderBy: [{ chapterOrder: 'asc' }, { sortOrder: 'asc' }, { code: 'asc' }],
-    }),
-    getAiProviderConfig(),
-  ]);
+  const providerPromise = getAiProviderConfig();
+  const cardMetadata = await prisma.memoryCard.findMany({
+    where,
+    select: { id: true, code: true, title: true, category: true, chapter: true, chapterOrder: true, sortOrder: true },
+    orderBy: [{ chapterOrder: 'asc' }, { sortOrder: 'asc' }, { code: 'asc' }],
+  });
   const chapters = groupMemoryCards(cardMetadata);
   const requestedChapter = Number.parseInt(params.chapter || '1', 10) || 1;
   const chapterIndex = Math.min(Math.max(requestedChapter - 1, 0), Math.max(chapters.length - 1, 0));
@@ -69,7 +66,10 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   const editing = params.edit === 'chapter';
   const visibleMetadata = activeChapter?.cards.slice(0, visibleLimit) || [];
   const requestedMetadata = editing ? activeChapter?.cards || [] : visibleMetadata;
-  const fetchedCards = requestedMetadata.length ? await prisma.memoryCard.findMany({ where: { id: { in: requestedMetadata.map((card) => card.id) }, subjectId: subject.id } }) : [];
+  const cardsPromise = requestedMetadata.length
+    ? prisma.memoryCard.findMany({ where: { id: { in: requestedMetadata.map((card) => card.id) }, subject: { slug: 'mathematics' } } })
+    : Promise.resolve([]);
+  const [provider, fetchedCards] = await Promise.all([providerPromise, cardsPromise]);
   const cardById = new Map(fetchedCards.map((card) => [card.id, card]));
   const visibleCards = visibleMetadata.map((card) => cardById.get(card.id)).filter((card): card is NonNullable<typeof card> => Boolean(card));
   const editorCards = editing ? (activeChapter?.cards || []).map((card) => cardById.get(card.id)).filter((card): card is NonNullable<typeof card> => Boolean(card)) : [];

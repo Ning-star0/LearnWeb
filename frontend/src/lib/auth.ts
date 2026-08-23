@@ -2,6 +2,8 @@ import 'server-only';
 
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
 import {
   SESSION_COOKIE,
@@ -45,7 +47,7 @@ export async function createSession(user: {
   });
 }
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const payload = await verifySessionToken(token);
   if (!payload) return null;
@@ -62,10 +64,10 @@ export async function getCurrentUser() {
   ) return null;
 
   if (Date.now() - session.lastSeenAt.getTime() > 15 * 60 * 1000) {
-    void prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } });
+    after(() => prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }));
   }
   return { ...session.user, sessionId: session.id };
-}
+});
 
 export async function requireUser() {
   const user = await getCurrentUser();

@@ -7,6 +7,7 @@ export default function AccessPage() {
       <details className="group absolute right-5 top-5 sm:right-8 sm:top-8">
         <summary
           aria-label="打开菜单"
+          role="button"
           className="grid size-9 cursor-pointer list-none place-items-center rounded-full border border-black/10 bg-white/80 text-black/65 shadow-sm backdrop-blur transition hover:border-black/20 hover:text-black [&::-webkit-details-marker]:hidden"
         >
           <Menu className="size-4" />

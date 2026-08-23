@@ -10,10 +10,20 @@ export const defaultSiteSettings = {
   accessDescription: '只有获得主人授权的设备才能进入。',
   homeGreeting: '今天也从一道错题开始',
   brandColor: '#2458d3',
-  iconMimeType: null as string | null,
-  iconData: null as Uint8Array<ArrayBufferLike> | null,
   updatedAt: new Date(0),
 };
+
+const siteSettingsSelect = {
+  id: true,
+  siteName: true,
+  siteSubtitle: true,
+  siteDescription: true,
+  accessTitle: true,
+  accessDescription: true,
+  homeGreeting: true,
+  brandColor: true,
+  updatedAt: true,
+} as const;
 
 export const getSiteSettings = cache(async () => {
   try {
@@ -21,6 +31,7 @@ export const getSiteSettings = cache(async () => {
       where: { id: 'site' },
       update: {},
       create: {},
+      select: siteSettingsSelect,
     });
   } catch {
     return defaultSiteSettings;

@@ -10,12 +10,17 @@ import { prisma } from '@/lib/prisma';
 import { getSiteSettings } from '@/lib/site-settings';
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ security?: string; brand?: string; learning?: string; ai?: string }> }) {
+  const userPromise = requireUser();
+  const sessionsPromise = userPromise.then((currentUser) => prisma.session.findMany({
+    where: { userId: currentUser.id, expiresAt: { gt: new Date() } },
+    orderBy: { lastSeenAt: 'desc' },
+  }));
   const [query, user, site, learning, ai, subjects, sessions] = await Promise.all([
-    searchParams, requireUser(), getSiteSettings(),
+    searchParams, userPromise, getSiteSettings(),
     prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
     prisma.aiSettings.upsert({ where: { id: 'ai' }, update: {}, create: {} }),
     prisma.subject.findMany({ orderBy: { sortOrder: 'asc' } }),
-    prisma.session.findMany({ where: { userId: (await requireUser()).id, expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: 'desc' } }),
+    sessionsPromise,
   ]);
   const securityMessages: Record<string, { text: string; tone: string }> = {
     'first-login': { text: '这是首次登录。请先修改初始密码，完成后再使用其他功能。', tone: 'amber' },
