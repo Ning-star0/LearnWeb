@@ -78,7 +78,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   return <div className="mx-auto -mt-1 w-full max-w-[1180px] pb-6">
     <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">公式与技巧手册</h1>
+        <h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">公式手册</h1>
         <p className="mt-0.5 text-xs text-slate-400">{chapters.length} 章 · {cards.length} 条 · 按文档顺序连续阅读</p>
       </div>
       <Link href="/learning-import" className="atlas-button-secondary h-9"><FileUp className="size-4" />导入内容</Link>

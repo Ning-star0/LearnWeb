@@ -8,15 +8,15 @@ const destinations = [
   { label: '教材', note: '建立或更新书名', href: '/textbooks', icon: BookOpen },
   { label: '章节', note: '按 chapter_path 建立多级目录', href: '/textbooks', icon: FileText },
   { label: '知识点', note: '挂到对应教材章节', href: '/knowledge-points', icon: Sigma },
-  { label: '公式与技巧', note: '生成可检索的记忆卡片', href: '/memory', icon: Lightbulb },
+  { label: '公式手册', note: '归入对应章节文档', href: '/memory', icon: Lightbulb },
 ];
 
 export default function LearningImportPage() {
   return <div className="mx-auto max-w-[1380px]">
     <PageHeader
       eyebrow="Mathematics · Learning material import"
-      title="学习资料导入"
-      description="把教材照片交给 AI 生成一份结构化 Markdown；上传一次，教材、章节、知识点、公式与技巧会自动进入对应板块。"
+      title="资料导入"
+      description="把教材照片交给 AI 生成结构化 Markdown；上传一次，教材、章节、知识点和公式内容会自动归入对应位置。"
       action={<Link href="/questions/import" className="atlas-button-secondary">需要导入错题<ArrowRight className="size-4" /></Link>}
     />
     <ImportTypeNav active="learning" />

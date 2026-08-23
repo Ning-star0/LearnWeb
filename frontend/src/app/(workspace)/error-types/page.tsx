@@ -1,5 +1,6 @@
 import { Merge, Pencil, Plus, Tags } from 'lucide-react';
 import { createErrorTypeAction, mergeErrorTypeAction, updateErrorTypeAction } from '@/app/actions/math-actions';
+import { ClassificationNav } from '@/components/mistake-atlas/classification-nav';
 import { DangerSubmit } from '@/components/mistake-atlas/danger-submit';
 import { PageHeader, ProgressBar, SectionTitle, StatusPill } from '@/components/mistake-atlas/ui';
 import { prisma } from '@/lib/prisma';
@@ -12,7 +13,8 @@ export default async function ErrorTypesPage() {
   ]);
   const activeTypes = types.filter((item) => item.active);
   return <>
-    <PageHeader eyebrow="Mathematics · Error taxonomy" title="数学错误类型" description="错误类型可编辑、停用和合并；统计只计算当前有效错题。" />
+    <PageHeader title="分类管理" description="集中维护知识点和错误类型；统计只计算当前有效错题。" />
+    <ClassificationNav active="errors" />
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-3">{types.map((type, index) => {
         const effective = type.questions.filter((link) => link.question.status !== 'DELETED');

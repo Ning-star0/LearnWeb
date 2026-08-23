@@ -1,5 +1,6 @@
-import { Bot, DatabaseBackup, KeyRound, Lock, Palette, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Bot, DatabaseBackup, KeyRound, Lock, Palette, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { changePasswordAction, logoutAllAction } from '@/app/actions/auth-actions';
 import { updateAiSettingsAction } from '@/app/actions/agent-actions';
 import { updateBrandingAction, updateLearningSettingsAction } from '@/app/actions/settings-actions';
@@ -57,7 +58,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="atlas-card p-6"><SectionTitle title="授权设备与会话" description={`当前共有 ${sessions.length} 个有效会话；每个设备默认保持 7 天。`} action={<KeyRound className="size-5 text-slate-400" />} /><div className="mt-5 space-y-3">{sessions.map((session) => <div key={session.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-3 text-xs"><span className="font-semibold text-slate-700">{session.id === user.sessionId ? '当前设备' : '已授权设备'}</span><span className="text-slate-400">{session.lastSeenAt.toLocaleString('zh-CN')}</span></div><div className="mt-2 truncate text-[11px] text-slate-400">{session.ip} · {session.userAgent}</div></div>)}</div><form action={logoutAllAction} className="mt-5"><button className="atlas-button-secondary w-full">退出全部设备</button></form></div>
       </div>
 
-      <div className="atlas-card p-6"><div className="flex gap-3"><DatabaseBackup className="mt-0.5 size-5 text-slate-500" /><div><h3 className="text-sm font-semibold text-slate-800">数据与备份</h3><p className="mt-1 text-xs leading-5 text-slate-500">数据库、题目图片和导出文件位于服务器私有目录。导出中心可随时下载完整 JSON；生产服务器会保留部署前备份。</p></div></div></div>
+      <div className="atlas-card overflow-hidden">
+        <div className="border-b border-slate-100 p-6"><h3 className="font-serif text-lg font-semibold text-slate-900">数据工具</h3><p className="mt-1 text-xs leading-5 text-slate-500">低频维护功能集中在这里，不再占用主导航空间。</p></div>
+        <div className="divide-y divide-slate-100">
+          <Link href="/imports" className="group flex items-center gap-4 px-6 py-4 hover:bg-slate-50"><DatabaseBackup className="size-5 text-slate-400" /><div className="min-w-0 flex-1"><div className="text-sm font-semibold text-slate-800">备份与恢复</div><div className="mt-1 text-xs text-slate-400">导出或回迁整站 JSON 数据</div></div><ArrowRight className="size-4 text-slate-300 group-hover:text-blue-500" /></Link>
+          <Link href="/trash" className="group flex items-center gap-4 px-6 py-4 hover:bg-slate-50"><Trash2 className="size-5 text-slate-400" /><div className="min-w-0 flex-1"><div className="text-sm font-semibold text-slate-800">回收站</div><div className="mt-1 text-xs text-slate-400">恢复已删除的错题和相关记录</div></div><ArrowRight className="size-4 text-slate-300 group-hover:text-blue-500" /></Link>
+        </div>
+      </div>
     </div>
   </>;
 }

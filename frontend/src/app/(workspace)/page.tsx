@@ -1,77 +1,79 @@
 import { format, startOfDay, subDays } from 'date-fns';
 import {
-  ArrowRight, BookOpenCheck, CalendarClock, CheckCircle2, CircleAlert,
-  Lightbulb, ListChecks, Plus, RotateCcw, Sigma, Sparkles,
-  Target, TrendingUp,
+  ArrowRight, BookOpen, CalendarDays, CheckCircle2, CircleAlert,
+  ListChecks, Plus, RotateCcw, Target, TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
-import { MarkdownContent } from '@/components/mistake-atlas/markdown-content';
-import { ProgressBar, StatusPill } from '@/components/mistake-atlas/ui';
 import { prisma } from '@/lib/prisma';
-import { getSiteSettings } from '@/lib/site-settings';
-import { isViewedToday, memoryDateKey } from '@/lib/memory-schedule';
 
 const resultMeta = {
-  INDEPENDENT_CORRECT: { label: '独立做对', className: 'bg-emerald-50 text-emerald-700' },
-  HINTED_CORRECT: { label: '提示后做对', className: 'bg-blue-50 text-blue-700' },
-  UNDERSTOOD_AFTER_REVIEW: { label: '看解析后理解', className: 'bg-violet-50 text-violet-700' },
-  WRONG: { label: '做错', className: 'bg-rose-50 text-rose-700' },
-  UNABLE: { label: '不会', className: 'bg-amber-50 text-amber-700' },
-  SKIPPED: { label: '跳过', className: 'bg-slate-100 text-slate-600' },
+  INDEPENDENT_CORRECT: { label: '独立做对', className: 'text-emerald-700' },
+  HINTED_CORRECT: { label: '提示后做对', className: 'text-blue-700' },
+  UNDERSTOOD_AFTER_REVIEW: { label: '看解析后理解', className: 'text-violet-700' },
+  WRONG: { label: '做错', className: 'text-rose-700' },
+  UNABLE: { label: '不会', className: 'text-amber-700' },
+  SKIPPED: { label: '跳过', className: 'text-slate-500' },
 } as const;
 
 function PanelHeading({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
   return <div className="flex items-start justify-between gap-4">
-    <div><h2 className="text-base font-semibold text-slate-900">{title}</h2>{description ? <p className="mt-1 text-xs leading-5 text-slate-400">{description}</p> : null}</div>
+    <div>
+      <h2 className="font-serif text-lg font-semibold text-slate-950">{title}</h2>
+      {description ? <p className="mt-1 text-xs leading-5 text-slate-400">{description}</p> : null}
+    </div>
     {action}
   </div>;
 }
 
-function memoryPreview(markdown: string) {
-  return markdown.match(/\$\$[\s\S]*?\$\$/)?.[0]
-    || markdown.split(/\n\s*\n/).find((block) => block.trim())?.slice(0, 900)
-    || markdown.slice(0, 900);
-}
-
 function Metric({ label, value, note, icon: Icon, tone }: {
-  label: string; value: string; note: string; icon: typeof Target; tone: 'blue' | 'violet' | 'amber' | 'mint';
+  label: string; value: string; note: string; icon: typeof Target; tone: 'blue' | 'amber' | 'green';
 }) {
-  const tones = {
-    blue: 'bg-blue-50 text-blue-600',
-    violet: 'bg-violet-50 text-violet-600',
-    amber: 'bg-orange-50 text-orange-600',
-    mint: 'bg-emerald-50 text-emerald-600',
-  };
-  return <div className="min-w-0 p-4 lg:p-5">
-    <div className="flex items-center gap-3"><div className={`grid size-9 shrink-0 place-items-center rounded-xl ${tones[tone]}`}><Icon className="size-4.5" /></div><span className="truncate text-xs font-medium text-slate-500">{label}</span></div>
-    <div className="mt-4 font-serif text-3xl font-semibold tabular-nums text-slate-950">{value}</div>
-    <div className="mt-1 text-[11px] text-slate-400">{note}</div>
+  const tones = { blue: 'text-blue-600', amber: 'text-amber-600', green: 'text-emerald-600' };
+  return <div className="flex min-w-0 items-center gap-3 px-5 py-4 lg:px-6">
+    <Icon className={`size-5 shrink-0 ${tones[tone]}`} strokeWidth={1.8} />
+    <div className="min-w-0">
+      <div className="text-[11px] font-medium text-slate-400">{label}</div>
+      <div className="mt-0.5 flex items-baseline gap-2"><strong className="font-serif text-2xl font-semibold tabular-nums text-slate-950">{value}</strong><span className="truncate text-[11px] text-slate-400">{note}</span></div>
+    </div>
   </div>;
 }
 
 export default async function DashboardPage() {
-  const [math, site, settings] = await Promise.all([
+  const [math, settings] = await Promise.all([
     prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } }),
-    getSiteSettings(),
     prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
   ]);
   const now = new Date();
   const weekStart = subDays(startOfDay(now), 6);
-  const [total, mastered, reviewDue, attemptsThisWeek, dueQuestions, errorStats, recentAttempts, memoryCards, recentActivity] = await Promise.all([
+  const [total, mastered, reviewDue, attemptsThisWeek, dueQuestions, errorStats, recentAttempts, recentActivity] = await Promise.all([
     prisma.question.count({ where: { subjectId: math.id, status: { not: 'DELETED' } } }),
     prisma.question.count({ where: { subjectId: math.id, status: 'MASTERED' } }),
     prisma.question.count({ where: { subjectId: math.id, status: 'ACTIVE', nextReviewAt: { lte: now } } }),
     prisma.attempt.count({ where: { question: { subjectId: math.id }, attemptedAt: { gte: weekStart } } }),
     prisma.question.findMany({
       where: { subjectId: math.id, status: 'ACTIVE', nextReviewAt: { lte: now } },
-      include: { textbook: true }, orderBy: [{ priority: 'desc' }, { nextReviewAt: 'asc' }], take: 3,
+      include: { textbook: true, chapter: true },
+      orderBy: [{ priority: 'desc' }, { nextReviewAt: 'asc' }],
+      take: 3,
     }),
-    prisma.errorType.findMany({ where: { subjectId: math.id }, include: { _count: { select: { questions: true } } }, orderBy: { questions: { _count: 'desc' } }, take: 5 }),
-    prisma.attempt.findMany({ where: { question: { subjectId: math.id }, attemptedAt: { gte: weekStart } }, select: { result: true, attemptedAt: true } }),
-    prisma.memoryCard.findMany({ where: { subjectId: math.id, showOnHome: true }, orderBy: [{ pinned: 'desc' }, { sortOrder: 'asc' }, { updatedAt: 'desc' }] }),
+    prisma.errorType.findMany({
+      where: { subjectId: math.id },
+      include: { _count: { select: { questions: true } } },
+      orderBy: { questions: { _count: 'desc' } },
+      take: 5,
+    }),
     prisma.attempt.findMany({
-      where: { question: { subjectId: math.id } }, orderBy: { attemptedAt: 'desc' }, take: 3,
-      select: { id: true, result: true, attemptedAt: true, question: { select: { id: true, title: true, materialType: true, sourceQuestionNumber: true, textbook: { select: { name: true } } } } },
+      where: { question: { subjectId: math.id }, attemptedAt: { gte: weekStart } },
+      select: { result: true, attemptedAt: true },
+    }),
+    prisma.attempt.findMany({
+      where: { question: { subjectId: math.id } },
+      orderBy: { attemptedAt: 'desc' },
+      take: 4,
+      select: {
+        id: true, result: true, attemptedAt: true,
+        question: { select: { id: true, title: true, materialType: true, sourceQuestionNumber: true, textbook: { select: { name: true } } } },
+      },
     }),
   ]);
 
@@ -80,84 +82,83 @@ export default async function DashboardPage() {
   const graded = recentAttempts.filter((item) => item.result !== 'SKIPPED').length;
   const accuracy = graded ? Math.round(independent / graded * 100) : 0;
   const masteryRate = total ? Math.round(mastered / total * 1000) / 10 : 0;
-  const daily = Array.from({ length: 7 }, (_, index) => {
-    const day = subDays(startOfDay(now), 6 - index);
-    return recentAttempts.filter((item) => item.attemptedAt >= day && item.attemptedAt < new Date(day.getTime() + 86400000)).length;
-  });
+  const learningCount = Math.max(0, active - reviewDue);
+  const learningRate = total ? learningCount / total * 100 : 0;
+  const dueRate = total ? reviewDue / total * 100 : 0;
+  const days = Array.from({ length: 7 }, (_, index) => subDays(startOfDay(now), 6 - index));
+  const daily = days.map((day) => recentAttempts.filter((item) => item.attemptedAt >= day && item.attemptedAt < new Date(day.getTime() + 86400000)).length);
   const maxDaily = Math.max(1, ...daily);
-  const availableMemory = memoryCards.filter((item) => !isViewedToday(item.lastViewedAt, now)
-    && (!item.lastViewedAt || !item.nextReviewAt || item.nextReviewAt <= now));
-  const dueMemory = availableMemory.find((item) => item.nextReviewAt && item.nextReviewAt <= now);
-  const unseenMemory = availableMemory.find((item) => !item.lastViewedAt);
-  const dayIndex = Number(memoryDateKey(now).replaceAll('-', '')) % Math.max(1, availableMemory.length);
-  const memory = dueMemory || unseenMemory || availableMemory[dayIndex];
-  const MemoryIcon = memory?.kind === 'TECHNIQUE' ? Lightbulb : memory?.kind === 'MEMORY' ? BookOpenCheck : Sigma;
 
-  return <div className="space-y-5 pb-2">
-    <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  return <div className="space-y-5 pb-3">
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">Today · Mathematics</div>
-        <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.15rem]">{site.homeGreeting}</h1>
-        <p className="mt-2 text-sm text-slate-500">先处理到期复习，再回顾一条公式。保持节奏，不堆积任务。</p>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.15rem]">学习概览</h1>
+        <p className="mt-2 text-sm text-slate-500">先处理到期复习，再继续今天的学习。</p>
       </div>
       <Link href="/questions/new" className="atlas-button-primary"><Plus className="size-4" />录入错题</Link>
     </header>
 
-    <section className="grid gap-4 xl:grid-cols-[minmax(360px,0.8fr)_minmax(0,1.2fr)]">
-      <div className="atlas-card overflow-hidden border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-violet-50/40 p-4 sm:p-5">
-        <div className="flex h-full flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 items-center gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-blue-600 shadow-sm ring-1 ring-blue-100"><CalendarClock className="size-5" /></div><div><div className="text-xs font-semibold text-blue-600">今日复习</div><div className="mt-0.5 flex items-baseline gap-2"><span className="font-serif text-3xl font-semibold tabular-nums text-slate-950">{reviewDue}</span><span className="text-sm text-slate-500">道到期</span></div></div></div>
-          <Link href="/reviews" className="atlas-button-primary h-10 shrink-0">{reviewDue ? '开始复习' : '查看复习'}<ArrowRight className="size-4" /></Link>
+    <section className="atlas-card overflow-hidden border-blue-200">
+      <div className="flex flex-col gap-5 bg-blue-50/45 px-5 py-5 sm:flex-row sm:items-center sm:justify-between lg:px-7">
+        <div className="flex items-center gap-4">
+          <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-blue-600 ring-1 ring-blue-100"><CalendarDays className="size-5" strokeWidth={1.8} /></div>
+          <div><div className="font-serif text-lg font-semibold text-slate-900">今日任务</div><div className="mt-1 text-xs text-slate-500">优先完成到期题目，复习结果会自动更新后续节奏。</div></div>
+        </div>
+        <div className="flex items-center justify-between gap-5 sm:justify-end">
+          <div className="flex items-baseline gap-2"><strong className="font-serif text-4xl font-semibold tabular-nums text-slate-950">{reviewDue}</strong><span className="text-sm text-slate-500">道到期题目</span></div>
+          <Link href="/reviews" className="atlas-button-primary h-10">{reviewDue ? '开始复习' : '查看复习'}<ArrowRight className="size-4" /></Link>
         </div>
       </div>
-      <div className="atlas-card grid divide-y divide-slate-100 overflow-hidden sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <Metric label="学习中" value={String(active)} note={`共 ${total} 道错题`} icon={BookOpenCheck} tone="blue" />
-        <Metric label="本周重做" value={String(attemptsThisWeek)} note={`正确率 ${accuracy}%`} icon={Target} tone="amber" />
-        <Metric label="总体掌握" value={`${masteryRate}%`} note={`${mastered} / ${total || 0} 道`} icon={CheckCircle2} tone="mint" />
-      </div>
-    </section>
-
-    <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)]">
-      <div className="space-y-4">
-        <div className="atlas-card p-5 sm:p-6">
-          <PanelHeading title="今日背诵" description="优先展示到期内容，今天已读后自动切换下一条。" action={<Link href="/memory" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800">打开手册<ArrowRight className="size-3.5" /></Link>} />
-          {memory ? <Link href={`/memory/${memory.id}`} className="mt-4 block rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/70 to-blue-50/40 p-4 transition hover:-translate-y-0.5 hover:border-violet-200 hover:shadow-sm sm:p-5"><div className="flex items-start gap-3"><div className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-violet-600 shadow-sm"><MemoryIcon className="size-4.5" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-white px-2 py-1 text-[10px] font-bold tracking-[0.1em] text-blue-700 shadow-sm">{memory.code}</span><StatusPill tone={memory.kind === 'TECHNIQUE' ? 'amber' : memory.kind === 'MEMORY' ? 'green' : 'blue'}>{memory.kind === 'TECHNIQUE' ? '技巧' : memory.kind === 'MEMORY' ? '记忆' : '公式'}</StatusPill></div><h3 className="mt-2 font-semibold text-slate-900">{memory.title}</h3><p className="mt-1 text-xs text-slate-400">{memory.category}</p></div></div>{memory.summary ? <p className="mt-3 rounded-xl bg-white/70 px-3 py-2 text-xs leading-6 text-slate-600">怎么背：{memory.summary}</p> : null}<div className="atlas-memory-preview mt-3 rounded-xl border border-white/80 bg-white/65 p-3"><MarkdownContent>{memoryPreview(memory.contentMarkdown)}</MarkdownContent></div><div className="mt-3 text-right text-xs font-semibold text-blue-600">打开卡片 →</div></Link> : memoryCards.length ? <Link href="/memory" className="mt-4 flex min-h-28 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50/35 p-5 text-center transition hover:bg-emerald-50/60"><div><CheckCircle2 className="mx-auto size-6 text-emerald-400" /><div className="mt-2 text-sm font-semibold text-slate-700">今天的背诵已完成</div><p className="mt-1 text-xs text-slate-400">仍可打开手册自由查看。</p></div></Link> : <Link href="/memory#new-memory" className="mt-4 flex min-h-28 items-center justify-center rounded-2xl border border-dashed border-violet-200 bg-violet-50/35 p-5 text-center transition hover:bg-violet-50/70"><div><Sparkles className="mx-auto size-6 text-violet-300" /><div className="mt-2 text-sm font-semibold text-slate-700">添加第一条公式或技巧</div></div></Link>}
-        </div>
-
-        <div className="atlas-card p-5 sm:p-6">
-          <PanelHeading title="到期复习" description="今天优先处理的题目" action={<Link href="/reviews" className="text-xs font-semibold text-blue-600">查看全部</Link>} />
-          {dueQuestions.length ? <div className="mt-3 divide-y divide-slate-100">{dueQuestions.map((question) => <Link key={question.id} href={`/questions/${question.id}`} className="group flex items-center gap-3 py-3"><div className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600"><ListChecks className="size-4" /></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-700 group-hover:text-blue-700">{question.sourceQuestionNumber ? `${question.materialType === 'EXAMPLE' ? '例' : '练习'} ${question.sourceQuestionNumber}` : question.title}</div><div className="mt-0.5 truncate text-[11px] text-slate-400">{question.textbook.name}{question.sourceQuestionNumber ? ` · ${question.title}` : ''}</div></div><ArrowRight className="size-4 text-slate-300 group-hover:text-blue-500" /></Link>)}</div> : <div className="mt-3 flex min-h-20 items-center justify-center rounded-xl bg-blue-50/35 px-4 text-center text-xs text-slate-400">今天没有到期题目</div>}
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <Link href="/settings" className="atlas-card block p-5 transition hover:border-blue-200 hover:shadow-md sm:p-6">
-          <PanelHeading title="学习进度" description={`连续独立做对 ${settings.masteryThreshold} 次后自动掌握`} action={<span className="text-xs font-semibold text-blue-600">设置规则</span>} />
-          <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row">
-            <div className="relative grid size-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(#9fe2cf 0 ${masteryRate}%, #e9eef6 ${masteryRate}% 100%)` }}><div className="grid size-20 place-items-center rounded-full bg-white text-center shadow-inner"><div><div className="font-serif text-2xl font-semibold text-slate-900">{masteryRate}%</div><div className="text-[10px] text-slate-400">总体掌握</div></div></div></div>
-            <div className="w-full flex-1 space-y-4 text-xs"><div><div className="mb-2 flex justify-between"><span className="text-slate-500">已掌握</span><strong className="text-slate-800">{mastered}</strong></div><ProgressBar value={masteryRate} tone="green" /></div><div><div className="mb-2 flex justify-between"><span className="text-slate-500">学习中</span><strong className="text-slate-800">{active}</strong></div><ProgressBar value={total ? active / total * 100 : 0} /></div><div><div className="mb-2 flex justify-between"><span className="text-slate-500">待复习</span><strong className="text-slate-800">{reviewDue}</strong></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-400" style={{ width: `${total ? Math.min(100, reviewDue / total * 100) : 0}%` }} /></div></div></div>
-          </div>
-        </Link>
-
-        <div className="atlas-card p-5 sm:p-6">
-          <PanelHeading title="最近学习" description="最近三次重做记录" action={<Link href="/questions?sort=LAST_ATTEMPT" className="text-xs font-semibold text-blue-600">查看全部</Link>} />
-          {recentActivity.length ? <div className="mt-3 divide-y divide-slate-100">{recentActivity.map((attempt) => { const meta = resultMeta[attempt.result]; return <Link key={attempt.id} href={`/questions/${attempt.question.id}`} className="group flex items-center gap-3 py-3"><div className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-50 text-slate-500"><RotateCcw className="size-4" /></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-700 group-hover:text-blue-700">{attempt.question.sourceQuestionNumber ? `${attempt.question.materialType === 'EXAMPLE' ? '例' : '练习'} ${attempt.question.sourceQuestionNumber}` : attempt.question.title}</div><div className="mt-0.5 truncate text-[11px] text-slate-400">{attempt.question.textbook.name} · {attempt.question.title}</div></div><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${meta.className}`}>{meta.label}</span><time className="hidden shrink-0 text-[11px] text-slate-400 sm:block">{format(attempt.attemptedAt, 'MM-dd HH:mm')}</time></Link>; })}</div> : <div className="mt-3 grid min-h-20 place-items-center rounded-xl bg-slate-50 text-center text-xs text-slate-400">还没有重做记录</div>}
-        </div>
+      <div className="grid divide-y divide-slate-100 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <Metric label="学习中" value={String(active)} note={`共 ${total} 道`} icon={ListChecks} tone="blue" />
+        <Metric label="本周重做" value={String(attemptsThisWeek)} note={`正确率 ${accuracy}%`} icon={RotateCcw} tone="amber" />
+        <Metric label="总体掌握" value={`${masteryRate}%`} note={`${mastered} 道`} icon={CheckCircle2} tone="green" />
       </div>
     </section>
 
-    <section className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
-      <Link href="/questions?sort=LAST_ATTEMPT" className="atlas-card block p-5 transition hover:border-blue-200 hover:shadow-md sm:p-6">
-        <PanelHeading title="最近 7 天重做节奏" description="用轻量趋势观察学习是否连续" action={<StatusPill tone="blue">{attemptsThisWeek} 次重做</StatusPill>} />
-        <div className="mt-5 flex h-36 items-end gap-3 border-b border-slate-100 px-1">{daily.map((count, index) => <div key={index} className="flex h-full flex-1 flex-col justify-end gap-2"><div className={`mx-auto w-full max-w-12 rounded-t-xl transition ${count === maxDaily && count > 0 ? 'bg-blue-300' : 'bg-blue-100'}`} style={{ height: `${Math.max(count ? 14 : 3, count / maxDaily * 86)}%` }} title={`${count} 次`} /><div className="pb-2 text-center text-[10px] text-slate-400">{['一', '二', '三', '四', '五', '六', '日'][index]}</div></div>)}</div>
-        <div className="mt-4 flex items-center gap-2 text-xs text-slate-500"><TrendingUp className="size-4 text-emerald-500" />最近 7 天独立正确率 {accuracy}%</div>
+    <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+      <div className="atlas-card p-5 sm:p-6">
+        <PanelHeading title="到期复习" description="按优先级列出今天最先处理的题目" action={<Link href="/reviews" className="atlas-text-link">查看全部<ArrowRight className="size-3.5" /></Link>} />
+        {dueQuestions.length ? <div className="mt-4 divide-y divide-slate-100">{dueQuestions.map((question, index) => <Link key={question.id} href={`/questions/${question.id}`} className="group flex items-center gap-3 py-3.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-blue-50 text-xs font-semibold text-blue-700">{index + 1}</span>
+          <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800 group-hover:text-blue-700">{question.sourceQuestionNumber ? `${question.materialType === 'EXAMPLE' ? '例' : '练习'} ${question.sourceQuestionNumber}` : question.title}</div><div className="mt-1 truncate text-[11px] text-slate-400">{question.textbook.name} · {question.chapter.name}{question.sourceQuestionNumber ? ` · ${question.title}` : ''}</div></div>
+          <ArrowRight className="size-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-blue-500" />
+        </Link>)}</div> : <div className="mt-4 grid min-h-28 place-items-center border-t border-slate-100 text-center"><div><CheckCircle2 className="mx-auto size-6 text-emerald-400" /><p className="mt-2 text-sm font-medium text-slate-600">今天没有到期题目</p><p className="mt-1 text-xs text-slate-400">可以在错题库中自由重做。</p></div></div>}
+      </div>
+
+      <Link href="/reports/weekly" className="atlas-card block p-5 transition hover:border-blue-200 sm:p-6">
+        <PanelHeading title="学习进度" description={`连续独立做对 ${settings.masteryThreshold} 次后自动掌握`} action={<span className="atlas-text-link">查看详情<ArrowRight className="size-3.5" /></span>} />
+        <div className="mt-6 flex h-2 overflow-hidden rounded-full bg-slate-100"><div className="bg-blue-600" style={{ width: `${masteryRate}%` }} /><div className="bg-blue-300" style={{ width: `${learningRate}%` }} /><div className="bg-slate-300" style={{ width: `${dueRate}%` }} /></div>
+        <div className="mt-6 grid grid-cols-3 divide-x divide-slate-100 text-center">
+          <div><div className="text-[11px] text-slate-400">已掌握</div><div className="mt-1 font-serif text-2xl font-semibold text-slate-950">{mastered}</div><div className="mt-1 text-[10px] text-blue-600">{masteryRate}%</div></div>
+          <div><div className="text-[11px] text-slate-400">学习中</div><div className="mt-1 font-serif text-2xl font-semibold text-slate-950">{learningCount}</div><div className="mt-1 text-[10px] text-blue-400">{Math.round(learningRate)}%</div></div>
+          <div><div className="text-[11px] text-slate-400">待复习</div><div className="mt-1 font-serif text-2xl font-semibold text-slate-950">{reviewDue}</div><div className="mt-1 text-[10px] text-slate-400">{Math.round(dueRate)}%</div></div>
+        </div>
+      </Link>
+    </section>
+
+    <section className="grid gap-5 2xl:grid-cols-[0.82fr_1.15fr_0.9fr]">
+      <div className="atlas-card p-5 sm:p-6">
+        <PanelHeading title="最近学习" action={<Link href="/questions?sort=LAST_ATTEMPT" className="atlas-text-link">查看全部</Link>} />
+        {recentActivity.length ? <div className="mt-3 divide-y divide-slate-100">{recentActivity.map((attempt) => { const meta = resultMeta[attempt.result]; return <Link key={attempt.id} href={`/questions/${attempt.question.id}`} className="group flex items-center gap-3 py-3"><RotateCcw className="size-4 shrink-0 text-slate-300" /><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-slate-700 group-hover:text-blue-700">{attempt.question.sourceQuestionNumber ? `${attempt.question.materialType === 'EXAMPLE' ? '例' : '练习'} ${attempt.question.sourceQuestionNumber}` : attempt.question.title}</div><div className="mt-1 truncate text-[10px] text-slate-400">{attempt.question.textbook.name}</div></div><div className="shrink-0 text-right"><div className={`text-[10px] font-medium ${meta.className}`}>{meta.label}</div><time className="mt-1 block text-[10px] text-slate-400">{format(attempt.attemptedAt, 'MM-dd HH:mm')}</time></div></Link>; })}</div> : <p className="mt-5 text-xs text-slate-400">还没有重做记录。</p>}
+      </div>
+
+      <Link href="/questions?sort=LAST_ATTEMPT" className="atlas-card block p-5 transition hover:border-blue-200 sm:p-6">
+        <PanelHeading title="最近 7 天重做节奏" description={`独立正确率 ${accuracy}%`} action={<TrendingUp className="size-4 text-emerald-500" />} />
+        <div className="mt-5 flex h-36 items-end gap-3 border-b border-slate-100 px-1">{daily.map((count, index) => <div key={days[index].toISOString()} className="flex h-full flex-1 flex-col justify-end gap-2"><div className={`mx-auto w-full max-w-10 rounded-t-md ${count === maxDaily && count > 0 ? 'bg-blue-600' : 'bg-blue-200'}`} style={{ height: `${Math.max(count ? 14 : 3, count / maxDaily * 82)}%` }} title={`${count} 次`} /><div className="pb-2 text-center text-[10px] text-slate-400">{format(days[index], 'MM.dd')}</div></div>)}</div>
       </Link>
 
       <div className="atlas-card p-5 sm:p-6">
-        <PanelHeading title="常见错误类型" description="按关联错题数量排序" />
-        <div className="mt-4 space-y-3">{errorStats.map((item, index) => <Link href={`/questions?errorTypeId=${item.id}`} key={item.id} className="block rounded-xl p-1.5 transition hover:bg-slate-50"><div className="mb-2 flex justify-between text-xs"><span className="font-medium text-slate-600"><span className="mr-2 text-[10px] text-slate-300">0{index + 1}</span>{item.name}</span><span className="text-slate-400">{item._count.questions} 题</span></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${index < 2 ? 'bg-orange-300' : 'bg-blue-400'}`} style={{ width: `${total ? item._count.questions / total * 100 : 0}%` }} /></div></Link>)}</div>
-        {!errorStats.length ? <div className="mt-5 flex min-h-28 items-center justify-center rounded-xl bg-slate-50 text-center"><div><CircleAlert className="mx-auto size-6 text-slate-300" /><p className="mt-2 text-xs text-slate-400">还没有错误类型统计</p></div></div> : null}
+        <PanelHeading title="常见错误" action={<Link href="/error-types" className="atlas-text-link">管理分类</Link>} />
+        <div className="mt-3 divide-y divide-slate-100">{errorStats.map((item, index) => <Link href={`/questions?errorTypeId=${item.id}`} key={item.id} className="group flex items-center gap-3 py-3"><span className="text-[10px] font-semibold text-slate-300">0{index + 1}</span><span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700 group-hover:text-blue-700">{item.name}</span><span className="text-[11px] tabular-nums text-slate-400">{item._count.questions} 题</span></Link>)}</div>
+        {!errorStats.length ? <div className="mt-5 flex min-h-24 items-center justify-center text-center"><div><CircleAlert className="mx-auto size-5 text-slate-300" /><p className="mt-2 text-xs text-slate-400">还没有错误分类统计</p></div></div> : null}
       </div>
     </section>
+
+    <Link href="/memory" className="atlas-card group flex flex-col gap-4 p-5 transition hover:border-blue-200 sm:flex-row sm:items-center sm:p-6">
+      <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="size-5" strokeWidth={1.8} /></div>
+      <div className="min-w-0 flex-1"><h2 className="font-serif text-lg font-semibold text-slate-950">公式手册</h2><p className="mt-1 text-xs text-slate-500">按章节连续阅读与补充。</p></div>
+      <span className="atlas-button-secondary">打开手册<ArrowRight className="size-4 transition group-hover:translate-x-0.5" /></span>
+    </Link>
   </div>;
 }

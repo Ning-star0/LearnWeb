@@ -1,18 +1,17 @@
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 
-export function PageHeader({ eyebrow, title, description, action }: {
+export function PageHeader({ title, description, action }: {
   eyebrow?: string;
   title: string;
   description: string;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        {eyebrow ? <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--atlas-blue)]">{eyebrow}</div> : null}
         <h1 className="font-serif text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{title}</h1>
-        <p className="mt-1.5 max-w-3xl text-[13px] leading-5 text-slate-500">{description}</p>
+        <p className="mt-2 max-w-3xl text-[13px] leading-5 text-slate-500">{description}</p>
       </div>
       {action ? <div className="shrink-0 lg:self-end">{action}</div> : null}
     </div>
@@ -34,13 +33,13 @@ export function StatCard({ label, value, note, icon: Icon, tone = 'blue', href }
     slate: 'bg-slate-100 text-slate-700',
   };
   const content = (
-    <div className={`atlas-card p-5 ${href ? 'group transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md' : ''}`}>
+    <div className={`atlas-card p-5 ${href ? 'group transition hover:border-blue-200' : ''}`}>
       <div className="flex items-start justify-between">
         <div>
           <div className="text-sm font-medium text-slate-500">{label}</div>
           <div className="mt-3 font-serif text-3xl font-semibold tabular-nums text-slate-950">{value}</div>
         </div>
-        <div className={`grid size-10 place-items-center rounded-xl transition ${tones[tone]} ${href ? 'group-hover:scale-105' : ''}`}><Icon className="size-5" /></div>
+        <div className={`grid size-9 place-items-center rounded-lg transition ${tones[tone]}`}><Icon className="size-4.5" /></div>
       </div>
       <div className="mt-3 text-xs text-slate-400">{note}</div>
     </div>
