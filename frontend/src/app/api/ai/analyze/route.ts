@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getAiProviderConfig } from '@/lib/ai-provider';
 import { getCurrentUser, requestIdentity } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getCurrentSubject } from '@/lib/current-subject';
 
 const proposalSchema = z.object({
   actionType: z.string().min(1).max(80),
@@ -44,15 +45,18 @@ function relevanceScore(content: string, prompt: string) {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const subject = await getCurrentSubject();
   const provider = await getAiProviderConfig();
   if (!provider.enabled || !provider.apiKey) return NextResponse.json({ error: '请先在设置中启用 DeepSeek 并保存 API Key。' }, { status: 503 });
-  const body = await request.json().catch(() => null) as { prompt?: string; context?: unknown } | null;
+  const body = await request.json().catch(() => null) as { prompt?: string; context?: unknown; subjectSlug?: string } | null;
   if (!body?.prompt || body.prompt.length > 4000) return NextResponse.json({ error: '问题不能为空且不能超过 4000 字。' }, { status: 400 });
+  if (body.subjectSlug && body.subjectSlug !== subject.slug) return NextResponse.json({ error: '学科已经切换，请刷新页面后再发送。' }, { status: 409 });
   const serializedContext = JSON.stringify(body.context ?? {}).slice(0, 40_000);
   const [coreMemories, importedCandidates, memoryCards] = await Promise.all([
     prisma.agentMemory.findMany({ where: { active: true, kind: { not: AgentMemoryKind.CHATGPT_IMPORT } }, orderBy: { updatedAt: 'desc' }, take: 30 }),
     prisma.agentMemory.findMany({ where: { active: true, kind: AgentMemoryKind.CHATGPT_IMPORT }, orderBy: { updatedAt: 'desc' }, take: 200 }),
     prisma.memoryCard.findMany({
+      where: { subjectId: subject.id },
       orderBy: [{ chapterOrder: 'asc' }, { sortOrder: 'asc' }, { code: 'asc' }],
       select: { code: true, title: true, category: true, chapter: true, chapterOrder: true, sortOrder: true, kind: true, tags: true },
       take: 500,
@@ -107,7 +111,7 @@ export async function POST(request: Request) {
       if (call?.function?.name !== 'propose_site_change') continue;
       const parsed = proposalSchema.safeParse(JSON.parse(call.function.arguments || '{}'));
       if (!parsed.success) continue;
-      const proposal = await prisma.agentProposal.create({ data: { ...parsed.data, payload: parsed.data.payload as Prisma.InputJsonValue } });
+      const proposal = await prisma.agentProposal.create({ data: { ...parsed.data, payload: { ...parsed.data.payload, subjectSlug: subject.slug } as Prisma.InputJsonValue } });
       created.push(proposal.id);
     }
     const answer = typeof message?.content === 'string' && message.content.trim()

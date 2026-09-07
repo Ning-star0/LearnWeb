@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import { Check, Database, FileArchive, Hourglass, Settings2, ShieldCheck, X } from 'lucide-react';
 import Link from 'next/link';
 import { decideAgentProposalAction, importChatGptMemoryAction } from '@/app/actions/agent-actions';
@@ -7,15 +8,15 @@ import { getAiProviderConfig } from '@/lib/ai-provider';
 import { prisma } from '@/lib/prisma';
 
 export default async function AiPage({ searchParams }: { searchParams: Promise<{ memoryImported?: string }> }) {
-  const [params, math, provider, memoryCount, proposals] = await Promise.all([
+  const [params, subject, provider, memoryCount, proposals] = await Promise.all([
     searchParams,
-    prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } }),
+    getCurrentSubject(),
     getAiProviderConfig(),
     prisma.agentMemory.count({ where: { active: true } }),
     prisma.agentProposal.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'desc' }, take: 20 }),
   ]);
   const questions = await prisma.question.findMany({
-    where: { subjectId: math.id, status: { not: 'DELETED' } },
+    where: { subjectId: subject.id, status: { not: 'DELETED' } },
     include: {
       chapter: true,
       knowledgePoints: { include: { knowledgePoint: true } },
@@ -26,7 +27,7 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
     take: 50,
   });
   const context = {
-    subject: '数学',
+    subject: subject.label,
     generatedAt: new Date().toISOString(),
     summary: {
       questions: questions.length,
@@ -50,11 +51,11 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
   const enabled = provider.enabled && Boolean(provider.apiKey);
 
   return <>
-    <PageHeader eyebrow="Mathematics · Personal agent" title="AI 学习智能体" description="DeepSeek 负责推理；Hermes 式记忆让它跨会话理解你的目标和学习变化。读取操作可直接进行，任何写入都先进入待批准队列。" action={<div className="flex gap-2"><StatusPill tone={enabled ? 'green' : 'amber'}>{enabled ? `${provider.model} 已启用` : '等待 DeepSeek 配置'}</StatusPill><Link href="/settings" className="atlas-button-secondary"><Settings2 className="size-4" />设置</Link></div>} />
+    <PageHeader eyebrow="Study · Personal agent" title="AI 学习智能体" description="DeepSeek 负责推理；Hermes 式记忆让它跨会话理解你的目标和学习变化。读取操作可直接进行，任何写入都先进入待批准队列。" action={<div className="flex gap-2"><StatusPill tone={enabled ? 'green' : 'amber'}>{enabled ? `${provider.model} 已启用` : '等待 DeepSeek 配置'}</StatusPill><Link href="/settings" className="atlas-button-secondary"><Settings2 className="size-4" />设置</Link></div>} />
     {params.memoryImported !== undefined ? <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">已导入 {params.memoryImported} 个 ChatGPT 历史片段；重复片段已自动跳过。</div> : null}
 
     <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_380px]">
-      <AiWorkbench enabled={enabled} context={context} />
+      <AiWorkbench key={subject.slug} subjectSlug={subject.slug} enabled={enabled} context={context} />
       <aside className="space-y-5">
         <div className="atlas-card p-5">
           <SectionTitle title="记忆系统" description="核心记忆按会话注入；ChatGPT 历史按问题相关性检索。" action={<Database className="size-5 text-blue-500" />} />

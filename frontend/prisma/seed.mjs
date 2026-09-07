@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
+import { seedDataStructures } from './data-structures.mjs';
 
 const prisma = new PrismaClient();
 
@@ -22,7 +23,7 @@ await prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, cr
 
 const subjects = [
   { slug: 'mathematics', name: '数学', shortName: '数学', description: '当前完整启用：教材、章节、知识点、错题与复习闭环', icon: 'Sigma', color: '#2458d3', enabled: true, sortOrder: 1 },
-  { slug: 'cs-408', name: '408 计算机专业基础', shortName: '408', description: '已预留通用框架，暂未启用具体内容', icon: 'Cpu', color: '#7c3aed', enabled: false, sortOrder: 2 },
+  { slug: 'cs-408', name: '408 计算机专业基础', shortName: '408', description: '数据结构已启用；计算机组成原理、操作系统、计算机网络框架预留', icon: 'Cpu', color: '#7c3aed', enabled: false, sortOrder: 2 },
   { slug: 'english', name: '英语', shortName: '英语', description: '已预留通用框架，暂未启用具体内容', icon: 'Languages', color: '#059669', enabled: false, sortOrder: 3 },
   { slug: 'politics', name: '政治', shortName: '政治', description: '已预留通用框架，暂未启用具体内容', icon: 'Landmark', color: '#d97706', enabled: false, sortOrder: 4 },
 ];
@@ -52,5 +53,6 @@ for (const [index, name] of ['方法没有想到', '概念理解不清', '条件
   });
 }
 
-console.log(`初始化完成：${username}，数学已启用，其他学科框架已预留。`);
+await seedDataStructures(prisma);
+console.log(`初始化完成：${username}，数学与 408 数据结构已启用。`);
 await prisma.$disconnect();

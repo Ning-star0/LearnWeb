@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import Link from 'next/link';
 import { FileUp, Merge, Pencil, Plus, Sigma } from 'lucide-react';
 import { createKnowledgePointAction, mergeKnowledgePointAction, updateKnowledgePointAction } from '@/app/actions/math-actions';
@@ -6,16 +7,18 @@ import { DangerSubmit } from '@/components/mistake-atlas/danger-submit';
 import { PageHeader, ProgressBar, SectionTitle, StatusPill } from '@/components/mistake-atlas/ui';
 import { prisma } from '@/lib/prisma';
 
-export default async function KnowledgePointsPage() {
-  const math = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+export default async function KnowledgePointsPage({ searchParams }: { searchParams: Promise<{ chapter?: string }> }) {
+  const subject = await getCurrentSubject();
+  const chapterId = (await searchParams).chapter || undefined;
   const [points, chapters] = await Promise.all([
-    prisma.knowledgePoint.findMany({ where: { chapter: { textbook: { subjectId: math.id } } }, include: { chapter: { include: { textbook: true } }, questions: { include: { question: { select: { status: true, attemptCount: true } } } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }),
-    prisma.chapter.findMany({ where: { textbook: { subjectId: math.id }, active: true }, include: { textbook: true }, orderBy: { sortOrder: 'asc' } }),
+    prisma.knowledgePoint.findMany({ where: { chapterId, chapter: { textbook: { subjectId: subject.id } } }, include: { chapter: { include: { textbook: true } }, questions: { include: { question: { select: { status: true, attemptCount: true } } } } }, orderBy: [{ active: 'desc' }, { chapter: { sortOrder: 'asc' } }, { name: 'asc' }] }),
+    prisma.chapter.findMany({ where: { textbook: { subjectId: subject.id }, active: true }, include: { textbook: true }, orderBy: { sortOrder: 'asc' } }),
   ]);
   const activePoints = points.filter((point) => point.active);
   return <>
     <PageHeader title="分类管理" description="集中维护知识点和错误类型；停用或合并不会删除已有学习记录。" action={<Link href="/learning-import" className="atlas-button-primary"><FileUp className="size-4" />资料导入</Link>} />
     <ClassificationNav active="knowledge" />
+    <form className="mb-4 flex flex-wrap items-center gap-3"><label htmlFor="knowledge-chapter" className="text-sm text-slate-600">{subject.label} · 按小节查看</label><select id="knowledge-chapter" name="chapter" defaultValue={chapterId || ''} className="atlas-input max-w-lg"><option value="">全部章节</option>{chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.textbook.name} / {chapter.name}</option>)}</select><button className="atlas-button-secondary">筛选</button>{chapterId ? <Link href="/knowledge-points" className="text-xs text-blue-600">清除筛选</Link> : null}<span className="text-xs text-slate-400">{points.length} 个知识点</span></form>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-3">{points.map((point) => {
         const effective = point.questions.filter((link) => link.question.status !== 'DELETED');

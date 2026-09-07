@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, FileUp, Filter, Plus, Search } from 'lucide-react';
 import { AttemptResult, Prisma, QuestionMaterialType, QuestionStatus, QuestionType } from '@prisma/client';
@@ -103,9 +104,9 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
   const now = new Date();
   const endOfToday = new Date(now); endOfToday.setHours(23, 59, 59, 999);
 
-  const math = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const where: Prisma.QuestionWhereInput = {
-    subjectId: math.id,
+    subjectId: subject.id,
     status: status ?? { not: 'DELETED' },
     ...(query.textbookId ? { textbookId: query.textbookId } : {}),
     ...(query.chapterId ? { chapterId: query.chapterId } : {}),
@@ -153,10 +154,10 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
       ...(bookOrder ? {} : { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     }),
     prisma.question.count({ where }),
-    prisma.textbook.findMany({ where: { subjectId: math.id, active: true }, orderBy: { sortOrder: 'asc' } }),
-    prisma.chapter.findMany({ where: { textbook: { subjectId: math.id }, active: true }, include: { textbook: true }, orderBy: [{ textbookId: 'asc' }, { sortOrder: 'asc' }] }),
-    prisma.knowledgePoint.findMany({ where: { chapter: { textbook: { subjectId: math.id } }, active: true }, include: { chapter: true }, orderBy: { name: 'asc' } }),
-    prisma.errorType.findMany({ where: { subjectId: math.id, active: true }, orderBy: { name: 'asc' } }),
+    prisma.textbook.findMany({ where: { subjectId: subject.id, active: true }, orderBy: { sortOrder: 'asc' } }),
+    prisma.chapter.findMany({ where: { textbook: { subjectId: subject.id }, active: true }, include: { textbook: true }, orderBy: [{ textbookId: 'asc' }, { sortOrder: 'asc' }] }),
+    prisma.knowledgePoint.findMany({ where: { chapter: { textbook: { subjectId: subject.id } }, active: true }, include: { chapter: true }, orderBy: { name: 'asc' } }),
+    prisma.errorType.findMany({ where: { subjectId: subject.id, active: true }, orderBy: { name: 'asc' } }),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   if (page > pageCount) redirect(pageHref(query, pageCount));
@@ -166,7 +167,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
     : questions;
 
   return <>
-    <PageHeader title="数学错题库" description="按教材与题号浏览；搜索后可直接打开题目重做。" action={<div className="flex gap-2"><Link href="/questions/import" className="atlas-button-secondary"><FileUp className="size-4" />批量导入</Link><Link href="/questions/new" className="atlas-button-primary"><Plus className="size-4" />录入错题</Link></div>} />
+    <PageHeader eyebrow={subject.label} title={`${subject.name}错题库`} description="按教材与题号浏览；搜索后可直接打开题目重做。" action={<div className="flex gap-2"><Link href="/questions/import" className="atlas-button-secondary"><FileUp className="size-4" />批量导入</Link><Link href="/questions/new" className="atlas-button-primary"><Plus className="size-4" />录入错题</Link></div>} />
     {query.deleted ? <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">错题已移入回收站，可随时恢复。</div> : null}
     <form className="atlas-card mb-5 grid gap-2 p-3 md:grid-cols-[minmax(280px,1fr)_180px_160px_auto]">
       <label className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><input name="q" defaultValue={q} className="atlas-input pl-9" placeholder="搜索例 1.38、练习 1.1、书名或标题" /></label>

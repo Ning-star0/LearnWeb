@@ -1,5 +1,8 @@
 'use client';
 
+import { dataStructureMaterialPrompt } from '@/lib/data-structure-import';
+import type { StudySubjectSlug } from '@/lib/study-subjects';
+
 import { useActionState, useRef, useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, ClipboardPaste, Copy, FileUp, LoaderCircle, Sparkles, Upload } from 'lucide-react';
 import { importStructuredMarkdownAction, type StructuredImportState } from '@/app/actions/structured-import-actions';
@@ -89,7 +92,7 @@ sort_order: 0
 现在请读取我接下来提供的照片和出处信息，并严格生成上述结构化 Markdown 文件。最终只交付一个 .md 文件；不要把目录、说明或提示词放在文件之外：
 `;
 
-export function StructuredImportPanel({ compact = false }: { compact?: boolean }) {
+export function StructuredImportPanel({ compact = false, subjectSlug = 'mathematics' }: { compact?: boolean; subjectSlug?: StudySubjectSlug }) {
   const [state, action, pending] = useActionState<StructuredImportState, FormData>(importStructuredMarkdownAction, {});
   const [copied, setCopied] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -97,7 +100,7 @@ export function StructuredImportPanel({ compact = false }: { compact?: boolean }
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function copyPrompt() {
-    await navigator.clipboard.writeText(photoToMarkdownPrompt);
+    await navigator.clipboard.writeText(subjectSlug === 'mathematics' ? photoToMarkdownPrompt : dataStructureMaterialPrompt);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   }
@@ -121,6 +124,7 @@ export function StructuredImportPanel({ compact = false }: { compact?: boolean }
     </div>
 
     <form action={action} className="border-t border-blue-50 bg-blue-50/20 p-4 sm:p-5">
+      <input type="hidden" name="subjectSlug" value={subjectSlug} />
       <input type="hidden" name="scope" value="all" />
       <label className="grid min-h-40 cursor-pointer place-items-center rounded-2xl border border-dashed border-blue-200 bg-white p-5 text-center transition hover:border-blue-300 hover:bg-blue-50/30">
         <div>

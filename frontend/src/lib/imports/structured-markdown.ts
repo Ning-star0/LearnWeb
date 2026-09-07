@@ -1,10 +1,11 @@
 import { MemoryCardKind } from '@prisma/client';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { importSubjectNames, importSubjectSlug, type StudySubjectSlug } from '../study-subjects';
 
 const common = {
   schema_version: z.literal('1.0'),
-  subject: z.enum(['数学', 'mathematics', 'MATH']).default('数学'),
+  subject: z.enum(importSubjectNames).default('数学'),
 };
 
 const memoryCardSchema = z.object({
@@ -78,7 +79,7 @@ const kindMap = {
 
 type ParsedYamlRecord = z.infer<typeof recordSchema>;
 
-export type StructuredImportRecord =
+export type StructuredImportRecord = { subjectSlug: StudySubjectSlug } & (
   | {
     recordType: 'memory_card'; title: string; category: string; kind: MemoryCardKind;
     summary: string | null; tags: string[]; pinned: boolean; showOnHome: boolean;
@@ -87,7 +88,7 @@ export type StructuredImportRecord =
   | { recordType: 'textbook'; name: string; description: string | null; sortOrder: number }
   | { recordType: 'chapter'; book: string; chapterPath: string[]; sortOrder: number }
   | { recordType: 'knowledge_point'; book: string; chapterPath: string[]; name: string; description: string | null }
-  | { recordType: 'error_type'; name: string; description: string | null; color: string };
+  | { recordType: 'error_type'; name: string; description: string | null; color: string });
 
 export type StructuredImportError = { documentIndex: number; recordType?: string; message: string };
 
@@ -144,6 +145,7 @@ function knowledgePointChapterPath(chapterPath: string[], pointName: string) {
 }
 
 function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRecord {
+  const subjectSlug = importSubjectSlug(data.subject);
   if (data.record_type === 'memory_card') {
     const contentMarkdown = contentSection(markdown);
     if (!contentMarkdown) throw new Error('memory_card 缺少必填区块“# 内容”或区块内容为空');
@@ -151,6 +153,7 @@ function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRe
     const category = data.category || [data.book, ...data.chapter_path].filter(Boolean).join(' / ');
     if (!title || !category) throw new Error('memory_card 无法确定标题或分类');
     return {
+      subjectSlug,
       recordType: 'memory_card',
       title,
       category,
@@ -163,10 +166,10 @@ function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRe
       contentMarkdown,
     };
   }
-  if (data.record_type === 'textbook') return { recordType: 'textbook', name: data.name, description: data.description || null, sortOrder: data.sort_order };
-  if (data.record_type === 'chapter') return { recordType: 'chapter', book: data.book, chapterPath: data.chapter_path, sortOrder: data.sort_order };
-  if (data.record_type === 'knowledge_point') return { recordType: 'knowledge_point', book: data.book, chapterPath: knowledgePointChapterPath(data.chapter_path, data.name), name: data.name, description: data.description || null };
-  return { recordType: 'error_type', name: data.name, description: data.description || null, color: data.color };
+  if (data.record_type === 'textbook') return { subjectSlug, recordType: 'textbook', name: data.name, description: data.description || null, sortOrder: data.sort_order };
+  if (data.record_type === 'chapter') return { subjectSlug, recordType: 'chapter', book: data.book, chapterPath: data.chapter_path, sortOrder: data.sort_order };
+  if (data.record_type === 'knowledge_point') return { subjectSlug, recordType: 'knowledge_point', book: data.book, chapterPath: knowledgePointChapterPath(data.chapter_path, data.name), name: data.name, description: data.description || null };
+  return { subjectSlug, recordType: 'error_type', name: data.name, description: data.description || null, color: data.color };
 }
 
 export function parseStructuredMarkdownBatch(raw: string) {

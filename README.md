@@ -1,6 +1,6 @@
 # Mistake Atlas / 个人学习系统
 
-单用户、私有部署、PC 优先的个人学习档案。系统可扩展到多个学科，当前完整启用数学；408、英语和政治保留通用框架。
+单用户、私有部署、PC 优先的个人学习档案。当前启用数学与 408 数据结构；408 的其余三科、英语和政治保留通用框架，可从侧栏切换学科。
 
 线上地址：<https://learn.aurorastar.cn>
 
@@ -8,13 +8,15 @@
 
 - 主人密码门禁与设备会话；
 - 可修改网站名称、图标、品牌色及阻止页文案；
-- 数学教材、章节、知识点、错误类型，以及独立的例题/习题分类；
+- 数学和数据结构各自的教材、章节、知识点、错误类型，以及独立的例题/习题分类；
+- 数据结构内置 8 章、39 个小节、134 个知识点和 9 类错因，沿用错题、知识手册、复习、统计及导入流程；
 - 错题 Markdown/LaTeX、图片、新增、编辑、软删除和恢复；
 - 重做记录及“连续独立做对 N 次”掌握规则；
 - 到期复习、统计、周报、预报、可自动建立分类的 Markdown 导入和 JSON 导出；
 - 可选 OpenAI 兼容 AI 学习分析。
 
 详细状态见 [`docs/mistake-atlas/foundation-status.md`](docs/mistake-atlas/foundation-status.md)。
+数据结构的完整划分与启用方式见 [`docs/mistake-atlas/data-structures.md`](docs/mistake-atlas/data-structures.md)。
 
 ## 技术栈
 

@@ -1,3 +1,4 @@
+import { getCurrentSubject, getCurrentSubjectSlug } from '@/lib/current-subject';
 import { MemoryCardKind } from '@prisma/client';
 import { ChevronDown, FileUp, Pencil, Search, Sparkles, Wrench } from 'lucide-react';
 import Link from 'next/link';
@@ -14,13 +15,14 @@ import { prisma } from '@/lib/prisma';
 
 const MEMORY_BATCH_SIZE = 8;
 
-function NewMemoryForm() {
+function NewMemoryForm({ subject }: { subject: Awaited<ReturnType<typeof getCurrentSubject>> }) {
   return <form action={createMemoryCardAction} className="space-y-4">
+    <input type="hidden" name="subjectSlug" value={subject.slug} />
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-xs font-semibold text-slate-600">内部标题<input name="title" required placeholder="用于搜索，也会作为正文中的小标题" className="atlas-input mt-1.5" /></label>
-      <label className="text-xs font-semibold text-slate-600">所属章节<input name="chapter" required placeholder="例如：第1章 函数与极限" className="atlas-input mt-1.5" /></label>
-      <label className="text-xs font-semibold text-slate-600 sm:col-span-2">出处 / 分类路径<input name="category" required placeholder="例如：高等数学 / 第1章 函数与极限 / 极限公式" className="atlas-input mt-1.5" /></label>
-      <label className="text-xs font-semibold text-slate-600">内容类型<select name="kind" defaultValue={MemoryCardKind.FORMULA} className="atlas-input mt-1.5"><option value="FORMULA">公式</option><option value="TECHNIQUE">解题技巧</option><option value="MEMORY">需要记忆</option></select></label>
+      <label className="text-xs font-semibold text-slate-600">所属章节<input name="chapter" required placeholder={subject.slug === 'mathematics' ? '例如：第1章 函数与极限' : '例如：第2章 线性表'} className="atlas-input mt-1.5" /></label>
+      <label className="text-xs font-semibold text-slate-600 sm:col-span-2">出处 / 分类路径<input name="category" required placeholder={`例如：${subject.categoryExample}`} className="atlas-input mt-1.5" /></label>
+      <label className="text-xs font-semibold text-slate-600">内容类型<select name="kind" defaultValue={subject.slug === 'mathematics' ? MemoryCardKind.FORMULA : MemoryCardKind.MEMORY} className="atlas-input mt-1.5"><option value="FORMULA">公式</option><option value="TECHNIQUE">解题技巧</option><option value="MEMORY">需要记忆</option></select></label>
       <label className="text-xs font-semibold text-slate-600">章内顺序<input name="sortOrder" type="number" defaultValue={0} className="atlas-input mt-1.5" /></label>
       <input name="chapterOrder" type="hidden" defaultValue={0} />
     </div>
@@ -28,7 +30,7 @@ function NewMemoryForm() {
     <label className="block text-xs font-semibold text-slate-600">正文（支持 Markdown 与 LaTeX）
       <textarea name="contentMarkdown" required placeholder={'像写 Word 一样直接写正文；行内公式用 $...$，独立公式用 $$...$$。'} className="mt-1.5 min-h-52 w-full rounded-xl border border-slate-200 bg-white p-4 font-mono text-sm leading-7 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-100" />
     </label>
-    <label className="block text-xs font-semibold text-slate-600">标签<input name="tags" placeholder="极限，展开，常用" className="atlas-input mt-1.5" /></label>
+    <label className="block text-xs font-semibold text-slate-600">标签<input name="tags" placeholder={subject.slug === 'mathematics' ? '极限，展开，常用' : '链表，算法，边界条件'} className="atlas-input mt-1.5" /></label>
     <label className="flex items-center gap-2 text-xs text-slate-600"><input name="pinned" type="checkbox" />置顶</label>
     <button className="atlas-button-primary w-full"><Sparkles className="size-4" />添加到对应章节</button>
   </form>;
@@ -44,11 +46,12 @@ type MemorySearchParams = {
 };
 
 export default async function MemoryPage({ searchParams }: { searchParams: Promise<MemorySearchParams> }) {
+  const subject = await getCurrentSubject();
   const params = await searchParams;
   const q = (params.q || '').trim();
   const kind = Object.values(MemoryCardKind).includes(params.kind as MemoryCardKind) ? params.kind as MemoryCardKind : undefined;
   const where = {
-    subject: { slug: 'mathematics' },
+    subject: { slug: await getCurrentSubjectSlug() },
     ...(kind ? { kind } : {}),
     ...(q ? { OR: [{ code: { contains: q, mode: 'insensitive' as const } }, { title: { contains: q, mode: 'insensitive' as const } }, { chapter: { contains: q, mode: 'insensitive' as const } }, { category: { contains: q, mode: 'insensitive' as const } }, { contentMarkdown: { contains: q, mode: 'insensitive' as const } }, { tags: { has: q } }] } : {}),
   };
@@ -67,7 +70,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   const visibleMetadata = activeChapter?.cards.slice(0, visibleLimit) || [];
   const requestedMetadata = editing ? activeChapter?.cards || [] : visibleMetadata;
   const cardsPromise = requestedMetadata.length
-    ? prisma.memoryCard.findMany({ where: { id: { in: requestedMetadata.map((card) => card.id) }, subject: { slug: 'mathematics' } } })
+    ? prisma.memoryCard.findMany({ where: { id: { in: requestedMetadata.map((card) => card.id) }, subject: { slug: await getCurrentSubjectSlug() } } })
     : Promise.resolve([]);
   const [provider, fetchedCards] = await Promise.all([providerPromise, cardsPromise]);
   const cardById = new Map(fetchedCards.map((card) => [card.id, card]));
@@ -90,7 +93,7 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   return <div className="mx-auto -mt-1 w-full max-w-[1180px] pb-6">
     <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <div className="flex items-center gap-2"><h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">公式手册</h1>{params.updated === '1' ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">章节已保存</span> : null}</div>
+        <div className="flex items-center gap-2"><h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">{subject.handbook}</h1>{params.updated === '1' ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">章节已保存</span> : null}</div>
         <p className="mt-0.5 text-xs text-slate-400">{chapters.length} 章 · {cardMetadata.length} 条 · 每次只渲染当前章节的部分内容</p>
       </div>
       <Link href="/learning-import" className="atlas-button-secondary h-9"><FileUp className="size-4" />导入内容</Link>
@@ -108,10 +111,10 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
           <button className="atlas-button-secondary">筛选</button>
           {(q || kind) ? <Link href="/memory" className="atlas-button-secondary">清除</Link> : null}
         </form>
-        <MemoryAiOrganizer compact enabled={provider.enabled && Boolean(provider.apiKey)} />
+        <MemoryAiOrganizer key={subject.slug} subjectSlug={subject.slug} compact enabled={provider.enabled && Boolean(provider.apiKey)} />
         <details id="new-memory" className="group/manual overflow-hidden rounded-xl border border-slate-200 bg-white">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"><span>手动添加</span><ChevronDown className="size-3.5 transition group-open/manual:rotate-180" /></summary>
-          <div className="border-t border-slate-100 p-5"><NewMemoryForm /></div>
+          <div className="border-t border-slate-100 p-5"><NewMemoryForm subject={subject} /></div>
         </details>
       </div>
     </details>

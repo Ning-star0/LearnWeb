@@ -3,17 +3,18 @@
 import { useState } from 'react';
 import { Bot, LoaderCircle, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import type { StudySubjectSlug } from '@/lib/study-subjects';
 
-export function AiWorkbench({ enabled, context }: { enabled: boolean; context: unknown }) {
+export function AiWorkbench({ enabled, context, subjectSlug }: { enabled: boolean; context: unknown; subjectSlug: StudySubjectSlug }) {
   const router = useRouter();
-  const [prompt, setPrompt] = useState('请根据这些数学错题和重做记录，分析我当前最值得优先解决的三个薄弱点，并给出下周复习建议。');
+  const [prompt, setPrompt] = useState('请根据当前学科的错题和重做记录，分析我当前最值得优先解决的三个薄弱点，并给出下周复习建议。');
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   async function submit() {
     setPending(true); setError(''); setAnswer('');
     try {
-      const response = await fetch('/api/ai/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, context }) });
+      const response = await fetch('/api/ai/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, context, subjectSlug }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'AI 请求失败');
       setAnswer(data.answer);

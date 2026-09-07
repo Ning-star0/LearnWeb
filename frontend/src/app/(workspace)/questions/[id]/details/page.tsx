@@ -1,3 +1,4 @@
+import { getCurrentSubjectSlug } from '@/lib/current-subject';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Attempt, AttemptResult, AttemptSource, MasteryOverride } from '@prisma/client';
@@ -76,7 +77,7 @@ export default async function QuestionDetailPage({ params, searchParams }: {
   const [{ id }, notice] = await Promise.all([params, searchParams]);
   const [question, settings] = await Promise.all([
     prisma.question.findUnique({
-      where: { id },
+      where: { id, subject: { slug: await getCurrentSubjectSlug() } },
       include: {
         textbook: true, chapter: true,
         knowledgePoints: { include: { knowledgePoint: true } },

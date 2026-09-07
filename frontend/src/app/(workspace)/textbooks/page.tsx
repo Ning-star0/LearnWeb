@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import type { Chapter } from '@prisma/client';
 import Link from 'next/link';
 import { BookOpen, ChevronRight, FileText, FileUp, FolderTree, Pencil, Plus, Settings2, Sigma } from 'lucide-react';
@@ -6,7 +7,7 @@ import { DangerSubmit } from '@/components/mistake-atlas/danger-submit';
 import { PageHeader, SectionTitle, StatusPill } from '@/components/mistake-atlas/ui';
 import { prisma } from '@/lib/prisma';
 
-type ChapterRow = Chapter & { _count: { knowledgePoints: number; questions: number } };
+type ChapterRow = Chapter & { knowledgePoints: { id: string; name: string }[]; _count: { knowledgePoints: number; questions: number } };
 
 const naturalCollator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
 
@@ -115,6 +116,7 @@ function SectionTree({ chapters, chaptersById, childrenByParent, parentId, prefi
             </div>
           </div>
         </div>
+        {chapter.knowledgePoints.length ? <div className="ml-11 mt-2 flex flex-wrap gap-1.5">{chapter.knowledgePoints.map((point) => <Link key={point.id} href={`/knowledge-points?chapter=${chapter.id}`} className="rounded-md bg-violet-50/60 px-2 py-1 text-[11px] text-slate-600 hover:bg-violet-100 hover:text-violet-700">{point.name}</Link>)}</div> : null}
         <SectionTree chapters={chapters} chaptersById={chaptersById} childrenByParent={childrenByParent} parentId={chapter.id} prefix={number} depth={depth + 1} />
         <ChapterSettings chapter={chapter} chapters={chapters} chaptersById={chaptersById} />
       </li>;
@@ -123,18 +125,18 @@ function SectionTree({ chapters, chaptersById, childrenByParent, parentId, prefi
 }
 
 export default async function TextbooksPage() {
-  const math = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const textbooks = await prisma.textbook.findMany({
-    where: { subjectId: math.id },
+    where: { subjectId: subject.id },
     include: {
-      chapters: { include: { _count: { select: { knowledgePoints: true, questions: true } } } },
+      chapters: { include: { knowledgePoints: { where: { active: true }, select: { id: true, name: true }, orderBy: { createdAt: 'asc' } }, _count: { select: { knowledgePoints: true, questions: true } } } },
       _count: { select: { questions: true } },
     },
     orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
   });
 
   return <>
-    <PageHeader eyebrow="Mathematics · Taxonomy" title="教材目录" description="按教材原有的讲、章、节分层展示；知识点单独归档，不再与章节混在同一层。" action={<Link href="/learning-import" className="atlas-button-primary"><FileUp className="size-4" />学习资料导入</Link>} />
+    <PageHeader eyebrow={subject.label} title={subject.slug === 'cs-408-data-structures' ? '数据结构教材目录' : '教材目录'} description="按教材原有的讲、章、节分层展示；知识点单独归档，不再与章节混在同一层。" action={<Link href="/learning-import" className="atlas-button-primary"><FileUp className="size-4" />学习资料导入</Link>} />
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="space-y-4">{textbooks.map((book) => {
         const chapters = [...book.chapters].sort(compareChapters);
@@ -150,7 +152,7 @@ export default async function TextbooksPage() {
                 <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-slate-900">{book.name}</h2><StatusPill tone={book.active ? 'green' : 'slate'}>{book.active ? '使用中' : '已停用'}</StatusPill></div>
                 <p className="mt-1 text-xs text-slate-400">{book.description || '暂无说明'}</p>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                  <span>{lectureCount || roots.length} 讲</span>{appendixCount ? <span>{appendixCount} 个附录</span> : null}<span>{book._count.questions} 道错题</span>
+                  <span>{lectureCount || roots.length} {lectureCount ? '讲' : '章'}</span>{appendixCount ? <span>{appendixCount} 个附录</span> : null}<span>{book._count.questions} 道错题</span>
                 </div>
               </div>
             </div>
@@ -161,7 +163,7 @@ export default async function TextbooksPage() {
           </header>
 
           <div className="bg-slate-50/40 px-5 py-3 text-[11px] leading-5 text-slate-500">
-            <span className="font-semibold text-slate-600">目录说明：</span>“第 × 讲”是一级目录，展开后显示教材小节；小节关联的具体知识点请到<Link href="/knowledge-points" className="mx-1 font-semibold text-blue-600 hover:text-blue-800">知识点</Link>页查看。
+            <span className="font-semibold text-slate-600">目录说明：</span>“讲 / 章”是一级目录，展开后显示教材小节；小节关联的具体知识点请到<Link href="/knowledge-points" className="mx-1 font-semibold text-blue-600 hover:text-blue-800">知识点</Link>页查看。
           </div>
 
           <div className="space-y-2 p-4 sm:p-5">{roots.map((chapter, index) => {
@@ -174,7 +176,7 @@ export default async function TextbooksPage() {
                 {hasChildren ? <ChevronRight className="size-4 shrink-0 text-slate-300 transition group-open/chapter:rotate-90" /> : <FileText className="size-4 shrink-0 text-slate-300" />}
               </summary>
               <div className="border-t border-slate-100 bg-slate-50/50 p-3 sm:p-4">
-                {hasChildren ? <SectionTree chapters={chapters} chaptersById={chaptersById} childrenByParent={childrenByParent} parentId={chapter.id} prefix={String(index + 1)} /> : <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-5 text-xs text-slate-400"><FolderTree className="size-4" />这一讲还没有导入小节。</div>}
+                {hasChildren ? <SectionTree chapters={chapters} chaptersById={chaptersById} childrenByParent={childrenByParent} parentId={chapter.id} prefix={String(index + 1)} /> : <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-5 text-xs text-slate-400"><FolderTree className="size-4" />这个章节还没有导入小节。</div>}
                 <ChapterSettings chapter={chapter} chapters={chapters} chaptersById={chaptersById} />
               </div>
             </details>;
@@ -183,9 +185,9 @@ export default async function TextbooksPage() {
       })}{!textbooks.length ? <div className="atlas-card p-8 text-center text-sm text-slate-400">还没有教材。</div> : null}</div>
 
       <aside className="space-y-5">
-        <div className="atlas-card p-5"><div className="flex gap-3"><Sigma className="mt-0.5 size-5 text-blue-500" /><div><h3 className="text-sm font-semibold text-slate-800">章节不等于知识点</h3><p className="mt-1 text-xs leading-5 text-slate-500">“讲 / 章 / 节”组成教材目录；极限方法、公式和技巧等更细内容归入知识点。两者现在会分开显示。</p></div></div></div>
-        <form action={createTextbookAction} className="atlas-card p-5"><SectionTitle title="添加数学教材" /><div className="space-y-4"><label><span className="atlas-label">教材名称 *</span><input name="name" required className="atlas-input" placeholder="例如：张宇基础30讲·高等数学分册" /></label><label><span className="atlas-label">说明</span><textarea name="description" className="min-h-20 w-full rounded-lg border border-slate-200 p-3 text-sm" /></label><button className="atlas-button-primary w-full"><Plus className="size-4" />添加教材</button></div></form>
-        <form action={createChapterAction} className="atlas-card p-5"><SectionTitle title="添加目录项" /><div className="space-y-4"><label><span className="atlas-label">所属教材 *</span><select name="textbookId" required className="atlas-input"><option value="">选择教材</option>{textbooks.filter((book) => book.active).map((book) => <option key={book.id} value={book.id}>{book.name}</option>)}</select></label><label><span className="atlas-label">上级目录（可选）</span><select name="parentId" className="atlas-input"><option value="">顶级目录（讲 / 章）</option>{textbooks.flatMap((book) => { const byId = new Map(book.chapters.map((chapter) => [chapter.id, chapter])); return book.chapters.filter((chapter) => chapter.active).sort(compareChapters).map((chapter) => <option key={chapter.id} value={chapter.id}>{book.name} / {chapterPath(chapter, byId)}</option>); })}</select></label><label><span className="atlas-label">目录名称 *</span><input name="name" required className="atlas-input" placeholder="例如：第一节 函数极限" /></label><button className="atlas-button-primary w-full"><Plus className="size-4" />添加目录项</button></div></form>
+        <div className="atlas-card p-5"><div className="flex gap-3"><Sigma className="mt-0.5 size-5 text-blue-500" /><div><h3 className="text-sm font-semibold text-slate-800">章节不等于知识点</h3><p className="mt-1 text-xs leading-5 text-slate-500">“讲 / 章 / 节”组成教材目录；具体概念、方法、算法和技巧归入知识点，错题可关联一个或多个知识点。</p></div></div></div>
+        <form action={createTextbookAction} className="atlas-card p-5"><input type="hidden" name="subjectSlug" value={subject.slug} /><SectionTitle title={`添加${subject.name}教材`} /><div className="space-y-4"><label><span className="atlas-label">教材名称 *</span><input name="name" required className="atlas-input" placeholder={`例如：${subject.bookExample}`} /></label><label><span className="atlas-label">说明</span><textarea name="description" className="min-h-20 w-full rounded-lg border border-slate-200 p-3 text-sm" /></label><button className="atlas-button-primary w-full"><Plus className="size-4" />添加教材</button></div></form>
+        <form action={createChapterAction} className="atlas-card p-5"><SectionTitle title="添加目录项" /><div className="space-y-4"><label><span className="atlas-label">所属教材 *</span><select name="textbookId" required className="atlas-input"><option value="">选择教材</option>{textbooks.filter((book) => book.active).map((book) => <option key={book.id} value={book.id}>{book.name}</option>)}</select></label><label><span className="atlas-label">上级目录（可选）</span><select name="parentId" className="atlas-input"><option value="">顶级目录（讲 / 章）</option>{textbooks.flatMap((book) => { const byId = new Map(book.chapters.map((chapter) => [chapter.id, chapter])); return book.chapters.filter((chapter) => chapter.active).sort(compareChapters).map((chapter) => <option key={chapter.id} value={chapter.id}>{book.name} / {chapterPath(chapter, byId)}</option>); })}</select></label><label><span className="atlas-label">目录名称 *</span><input name="name" required className="atlas-input" placeholder={subject.slug === 'mathematics' ? '例如：第一节 函数极限' : '例如：2.2 顺序表'} /></label><button className="atlas-button-primary w-full"><Plus className="size-4" />添加目录项</button></div></form>
       </aside>
     </div>
   </>;

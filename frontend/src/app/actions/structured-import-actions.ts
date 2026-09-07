@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentSubjectSlug, requireSubjectForm } from '@/lib/current-subject';
+
 import type { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
@@ -7,6 +9,7 @@ import { parseStructuredMarkdownBatch } from '@/lib/imports/structured-markdown'
 import { inferMemoryChapter } from '@/lib/memory-chapters';
 import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { prisma } from '@/lib/prisma';
+import { importSubjectIssue } from '@/lib/study-subjects';
 
 export type StructuredImportState = {
   error?: string;
@@ -91,6 +94,7 @@ export async function importStructuredMarkdownAction(
 ): Promise<StructuredImportState> {
   await requireUser();
   try {
+    await requireSubjectForm(formData);
     const pastedMarkdown = String(formData.get('markdown') || '').trim();
     const uploaded = formData.get('markdownFile');
     const markdownFile = uploaded instanceof File && uploaded.size > 0 ? uploaded : null;
@@ -124,8 +128,13 @@ export async function importStructuredMarkdownAction(
     }, {} as Partial<Record<(typeof records)[number]['recordType'], number>>);
 
     const counters: ImportCounters = { created: 0, updated: 0, byType: {} };
+    const currentSubject = await getCurrentSubjectSlug();
+    for (const record of records) {
+      const issue = importSubjectIssue(record.subjectSlug, currentSubject);
+      if (issue) return { error: issue };
+    }
     await prisma.$transaction(async (tx) => {
-      const subject = await tx.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+      const subject = await tx.subject.findUniqueOrThrow({ where: { slug: await getCurrentSubjectSlug() } });
       for (const record of records) {
         if (record.recordType === 'memory_card') {
           const inferredChapter = inferMemoryChapter(record.category);

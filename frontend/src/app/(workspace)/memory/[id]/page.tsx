@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BookOpenCheck, ChevronLeft, ChevronRight, Lightbulb, Sigma } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -15,7 +16,7 @@ const kindMeta = {
 
 export default async function MemoryStudyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const allCards = await prisma.memoryCard.findMany({ where: { subjectId: subject.id } });
   const cards = groupMemoryCards(allCards).flatMap((chapter) => chapter.cards);
   const index = cards.findIndex((card) => card.id === id);

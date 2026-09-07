@@ -1,3 +1,4 @@
+import { getCurrentSubjectSlug } from '@/lib/current-subject';
 import { format, startOfDay, subDays } from 'date-fns';
 import {
   ArrowRight, BookOpen, CalendarDays, CheckCircle2, CircleAlert,
@@ -43,28 +44,28 @@ export default async function DashboardPage() {
   const weekStart = subDays(startOfDay(now), 6);
   const [settings, total, mastered, reviewDue, attemptsThisWeek, dueQuestions, errorStats, recentAttempts, recentActivity] = await Promise.all([
     prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
-    prisma.question.count({ where: { subject: { slug: 'mathematics' }, status: { not: 'DELETED' } } }),
-    prisma.question.count({ where: { subject: { slug: 'mathematics' }, status: 'MASTERED' } }),
-    prisma.question.count({ where: { subject: { slug: 'mathematics' }, status: 'ACTIVE', nextReviewAt: { lte: now } } }),
-    prisma.attempt.count({ where: { question: { subject: { slug: 'mathematics' } }, attemptedAt: { gte: weekStart } } }),
+    prisma.question.count({ where: { subject: { slug: await getCurrentSubjectSlug() }, status: { not: 'DELETED' } } }),
+    prisma.question.count({ where: { subject: { slug: await getCurrentSubjectSlug() }, status: 'MASTERED' } }),
+    prisma.question.count({ where: { subject: { slug: await getCurrentSubjectSlug() }, status: 'ACTIVE', nextReviewAt: { lte: now } } }),
+    prisma.attempt.count({ where: { question: { subject: { slug: await getCurrentSubjectSlug() } }, attemptedAt: { gte: weekStart } } }),
     prisma.question.findMany({
-      where: { subject: { slug: 'mathematics' }, status: 'ACTIVE', nextReviewAt: { lte: now } },
+      where: { subject: { slug: await getCurrentSubjectSlug() }, status: 'ACTIVE', nextReviewAt: { lte: now } },
       include: { textbook: true, chapter: true },
       orderBy: [{ priority: 'desc' }, { nextReviewAt: 'asc' }],
       take: 3,
     }),
     prisma.errorType.findMany({
-      where: { subject: { slug: 'mathematics' } },
+      where: { subject: { slug: await getCurrentSubjectSlug() } },
       include: { _count: { select: { questions: true } } },
       orderBy: { questions: { _count: 'desc' } },
       take: 5,
     }),
     prisma.attempt.findMany({
-      where: { question: { subject: { slug: 'mathematics' } }, attemptedAt: { gte: weekStart } },
+      where: { question: { subject: { slug: await getCurrentSubjectSlug() } }, attemptedAt: { gte: weekStart } },
       select: { result: true, attemptedAt: true },
     }),
     prisma.attempt.findMany({
-      where: { question: { subject: { slug: 'mathematics' } } },
+      where: { question: { subject: { slug: await getCurrentSubjectSlug() } } },
       orderBy: { attemptedAt: 'desc' },
       take: 4,
       select: {

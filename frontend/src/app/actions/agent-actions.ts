@@ -1,5 +1,7 @@
 'use server';
 
+import { isStudySubject } from '@/lib/study-subjects';
+
 import { createHash } from 'node:crypto';
 import { AgentMemoryKind } from '@prisma/client';
 import { strFromU8, unzipSync } from 'fflate';
@@ -124,6 +126,7 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
     ]);
   } else if (proposal.actionType === 'FORMULA_CREATE') {
     const parsed = z.object({
+      subjectSlug: z.string().refine(isStudySubject).default('mathematics'),
       title: z.string().min(1).max(160),
       category: z.string().min(1).max(80),
       chapter: z.string().min(1).max(120).optional(),
@@ -135,7 +138,7 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
       sortOrder: z.number().int().min(-9999).max(9999).default(0),
       insertAfterCode: z.string().max(30).nullable().optional(),
     }).parse(proposal.payload);
-    const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+    const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: parsed.subjectSlug, enabled: true } });
     const chapter = parsed.chapter || inferMemoryChapter(parsed.category).title;
     const allCards = await prisma.memoryCard.findMany({ where: { subjectId: subject.id } });
     const chapterKey = memoryChapterFor({ category: parsed.category, chapter }).key;

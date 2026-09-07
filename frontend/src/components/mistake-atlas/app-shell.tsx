@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { logoutAction } from '@/app/actions/auth-actions';
+import { switchSubjectAction } from '@/app/actions/subject-actions';
+import { isStudySubject, studySubjects, type StudySubjectSlug } from '@/lib/study-subjects';
 
 type SubjectItem = { id: string; slug: string; name: string; shortName: string; enabled: boolean; color: string };
 
@@ -29,7 +31,20 @@ const systemNavigation = [
   { label: 'AI 助手', href: '/ai', icon: BrainCircuit },
 ];
 
-const subjectIcons = { mathematics: Sigma, 'cs-408': Cpu, english: Languages, politics: Landmark };
+const subjectIcons = { mathematics: Sigma, 'cs-408': Cpu, 'cs-408-data-structures': Cpu, english: Languages, politics: Landmark };
+
+function SubjectChoice({ subject, currentSubject, onNavigate }: { subject: SubjectItem; currentSubject: StudySubjectSlug; onNavigate: () => void }) {
+  const Icon = subjectIcons[subject.slug as keyof typeof subjectIcons] || LibraryBig;
+  const selected = subject.slug === currentSubject;
+  const enabled = subject.enabled && isStudySubject(subject.slug);
+  return <form action={switchSubjectAction} onSubmit={onNavigate}>
+    <input type="hidden" name="subject" value={subject.slug} />
+    <button disabled={!enabled || selected} aria-current={selected ? 'true' : undefined} className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs ${selected ? 'bg-violet-50 text-violet-700' : enabled ? 'text-slate-600 hover:bg-slate-50' : 'text-slate-400'} disabled:cursor-default`}>
+      <Icon className="size-4 shrink-0" style={{ color: subject.color }} /><span className="min-w-0 flex-1">{subject.name}</span>
+      <span className="shrink-0 text-[10px]">{selected ? '当前' : enabled ? '进入' : '待启用'}</span>
+    </button>
+  </form>;
+}
 
 function NavItem({ item, pathname, onNavigate, count, collapsed = false }: {
   item: { label: string; href: string; icon: typeof LayoutDashboard; activePaths?: string[] };
@@ -52,14 +67,17 @@ function SidebarSectionLabel({ children, collapsed }: { children: React.ReactNod
   return <div aria-hidden={collapsed} className={`mb-1.5 h-4 whitespace-nowrap px-3 text-[11px] font-medium text-slate-400 transition-[opacity,transform] duration-200 ${collapsed ? 'translate-x-1 opacity-0' : 'translate-x-0 opacity-100'}`}>{children}</div>;
 }
 
-function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed = false, onToggle }: {
+function Sidebar({ pathname, onNavigate, site, user, subjects, currentSubject, counts, collapsed = false, onToggle }: {
   pathname: string; onNavigate: () => void;
   site: { name: string; subtitle: string };
   user: { username: string; displayName: string };
   subjects: SubjectItem[]; counts: { review: number };
+  currentSubject: StudySubjectSlug;
   collapsed?: boolean; onToggle?: () => void;
 }) {
   const [subjectsOpen, setSubjectsOpen] = useState(false);
+  const current = studySubjects[currentSubject];
+  const CurrentIcon = subjectIcons[currentSubject];
   return (
     <div className="flex h-full flex-col bg-white">
       <div className="relative h-20 overflow-hidden border-b border-slate-100">
@@ -68,16 +86,18 @@ function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed
       </div>
 
       <div className="border-b border-slate-100 px-4 py-3">
-        <button type="button" aria-label={collapsed ? '数学 · 当前学科' : undefined} title={collapsed ? '数学 · 当前学科' : undefined} onClick={() => setSubjectsOpen(!subjectsOpen)} className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-3 text-left transition-colors hover:bg-slate-50">
-          <Sigma className="size-4 shrink-0 text-[var(--atlas-blue)]" /><div aria-hidden={collapsed} className={`flex-1 whitespace-nowrap text-xs transition-[opacity,transform] duration-200 ${collapsed ? 'pointer-events-none translate-x-1 opacity-0' : 'translate-x-0 opacity-100'}`}><strong className="font-semibold text-slate-800">数学</strong><span className="text-slate-400"> · 当前学科</span></div>
+        <button type="button" aria-label={`切换学科，当前${current.label}`} title={collapsed ? current.label : undefined} aria-expanded={subjectsOpen && !collapsed} onClick={() => { if (collapsed) onToggle?.(); setSubjectsOpen(collapsed || !subjectsOpen); }} className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-3 text-left transition-colors hover:bg-slate-50">
+          <CurrentIcon className="size-4 shrink-0 text-[var(--atlas-blue)]" /><div aria-hidden={collapsed} className={`flex-1 whitespace-nowrap text-xs transition-[opacity,transform] duration-200 ${collapsed ? 'pointer-events-none translate-x-1 opacity-0' : 'translate-x-0 opacity-100'}`}><strong className="font-semibold text-slate-800">{current.label}</strong><span className="ml-1 text-[10px] text-slate-400">切换</span></div>
         </button>
-        {subjectsOpen && !collapsed ? <div className="mt-2 space-y-1 rounded-xl border border-slate-100 p-2">
-          {subjects.map((subject) => { const Icon = subjectIcons[subject.slug as keyof typeof subjectIcons] || LibraryBig; return <div key={subject.id} className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs"><Icon className="size-4" style={{ color: subject.color }} /><span className="flex-1 text-slate-600">{subject.name}</span><span className={`rounded-full px-2 py-0.5 text-[10px] ${subject.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400'}`}>{subject.enabled ? '已启用' : '框架预留'}</span></div>; })}
+        {subjectsOpen && !collapsed ? <div className="atlas-scroll mt-2 max-h-[45vh] space-y-1 overflow-y-auto rounded-xl border border-slate-100 p-2">
+          {subjects.filter((subject) => !subject.slug.startsWith('cs-408-')).map((subject) => subject.slug === 'cs-408'
+            ? <div key={subject.id}><div className="px-2 pb-1 pt-2 text-[11px] font-semibold text-slate-500">408 计算机专业基础</div><div className="ml-2 border-l border-violet-100 pl-1">{subjects.filter((item) => item.slug.startsWith('cs-408-')).map((item) => <SubjectChoice key={item.id} subject={item} currentSubject={currentSubject} onNavigate={onNavigate} />)}</div></div>
+            : <SubjectChoice key={subject.id} subject={subject} currentSubject={currentSubject} onNavigate={onNavigate} />)}
         </div> : null}
       </div>
 
       <nav className="atlas-scroll flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        <div><SidebarSectionLabel collapsed={collapsed}>学习</SidebarSectionLabel><div className="space-y-1">{mainNavigation.map((item) => <NavItem key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} count={'countKey' in item ? counts[item.countKey!] : undefined} />)}</div></div>
+        <div><SidebarSectionLabel collapsed={collapsed}>学习</SidebarSectionLabel><div className="space-y-1">{mainNavigation.map((item) => <NavItem key={item.href} item={item.href === '/memory' ? { ...item, label: current.handbook } : item} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} count={'countKey' in item ? counts[item.countKey!] : undefined} />)}</div></div>
         <div><SidebarSectionLabel collapsed={collapsed}>资料</SidebarSectionLabel><div className="space-y-1">{manageNavigation.map((item) => <NavItem key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} />)}</div></div>
         <div><SidebarSectionLabel collapsed={collapsed}>工具</SidebarSectionLabel><div className="space-y-1">{systemNavigation.map((item) => <NavItem key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} collapsed={collapsed} />)}</div></div>
       </nav>
@@ -94,11 +114,12 @@ function Sidebar({ pathname, onNavigate, site, user, subjects, counts, collapsed
   );
 }
 
-export function AppShell({ children, site, user, subjects, counts }: {
+export function AppShell({ children, site, user, subjects, currentSubject, counts }: {
   children: React.ReactNode;
   site: { name: string; subtitle: string; brandColor: string };
   user: { username: string; displayName: string; mustChangePassword: boolean };
   subjects: SubjectItem[]; counts: { review: number };
+  currentSubject: StudySubjectSlug;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -110,8 +131,8 @@ export function AppShell({ children, site, user, subjects, counts }: {
   const searchPlaceholder = memoryMode ? '搜索章节、公式、技巧或标签' : '搜索题号、标题、知识点或错因';
   return (
     <div className="min-h-screen overflow-x-clip bg-[var(--atlas-canvas)]" style={{ '--atlas-blue': site.brandColor } as React.CSSProperties}>
-      <aside className={`fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:block ${collapsed ? 'w-[72px]' : 'w-[252px]'}`}><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} collapsed={collapsed} onToggle={toggleCollapsed} /></aside>
-      {open ? <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="关闭导航" className="absolute inset-0 bg-slate-950/30" onClick={() => setOpen(false)} /><aside className="relative h-full w-[286px] shadow-2xl"><button aria-label="关闭导航" className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => setOpen(false)}><X className="size-5" /></button><Sidebar pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} counts={counts} /></aside></div> : null}
+      <aside className={`fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-slate-200 bg-white transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:block ${collapsed ? 'w-[72px]' : 'w-[252px]'}`}><Sidebar key={currentSubject} pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} currentSubject={currentSubject} counts={counts} collapsed={collapsed} onToggle={toggleCollapsed} /></aside>
+      {open ? <div className="fixed inset-0 z-50 lg:hidden"><button aria-label="关闭导航" className="absolute inset-0 bg-slate-950/30" onClick={() => setOpen(false)} /><aside className="relative h-full w-[286px] shadow-2xl"><button aria-label="关闭导航" className="absolute right-3 top-3 z-10 rounded-lg p-2 text-slate-500 hover:bg-slate-100" onClick={() => setOpen(false)}><X className="size-5" /></button><Sidebar key={currentSubject} pathname={pathname} onNavigate={() => setOpen(false)} site={site} user={user} subjects={subjects} currentSubject={currentSubject} counts={counts} /></aside></div> : null}
       <div className={`min-w-0 transition-[margin-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${collapsed ? 'lg:ml-[72px]' : 'lg:ml-[252px]'}`}>
         <header className={practiceMode ? 'sticky top-0 z-30 flex h-12 items-center border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:hidden' : 'sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200/90 bg-white/95 px-4 backdrop-blur lg:px-7'}>
           <button aria-label="打开导航" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setOpen(true)}><Menu className="size-5" /></button>

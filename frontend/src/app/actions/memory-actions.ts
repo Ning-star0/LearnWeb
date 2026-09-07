@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentSubject, getCurrentSubjectSlug, requireSubjectForm } from '@/lib/current-subject';
+
 import { MemoryCardKind } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -55,7 +57,7 @@ function revalidateMemory() {
 
 export async function createMemoryCardAction(formData: FormData) {
   await requireUser();
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await requireSubjectForm(formData);
   const card = await prisma.memoryCard.create({ data: { subjectId: subject.id, ...parseData(formData) } });
   await prisma.auditLog.create({ data: { action: 'MEMORY_CARD_CREATED', entity: 'MemoryCard', entityId: card.id } });
   revalidateMemory();
@@ -64,7 +66,7 @@ export async function createMemoryCardAction(formData: FormData) {
 
 export async function updateMemoryCardAction(cardId: string, formData: FormData) {
   await requireUser();
-  const card = await prisma.memoryCard.update({ where: { id: cardId }, data: parseData(formData) });
+  const card = await prisma.memoryCard.update({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } }, data: parseData(formData) });
   await prisma.auditLog.create({ data: { action: 'MEMORY_CARD_UPDATED', entity: 'MemoryCard', entityId: card.id } });
   revalidateMemory();
   redirect('/memory?updated=1');
@@ -73,7 +75,7 @@ export async function updateMemoryCardAction(cardId: string, formData: FormData)
 export async function deleteMemoryCardAction(cardId: string) {
   await requireUser();
   await prisma.$transaction([
-    prisma.memoryCard.delete({ where: { id: cardId } }),
+    prisma.memoryCard.delete({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } } }),
     prisma.auditLog.create({ data: { action: 'MEMORY_CARD_DELETED', entity: 'MemoryCard', entityId: cardId } }),
   ]);
   revalidateMemory();
@@ -82,7 +84,7 @@ export async function deleteMemoryCardAction(cardId: string) {
 
 export async function moveMemoryCardAction(cardId: string, direction: 'up' | 'down') {
   await requireUser();
-  const card = await prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId } });
+  const card = await prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } } });
   const cards = await prisma.memoryCard.findMany({ where: { subjectId: card.subjectId } });
   const chapterKey = memoryChapterFor(card).key;
   const chapter = groupMemoryCards(cards).find((item) => item.key === chapterKey);
@@ -101,7 +103,7 @@ export async function moveMemoryCardAction(cardId: string, direction: 'up' | 'do
 
 export async function moveMemoryChapterAction(cardId: string, direction: 'up' | 'down') {
   await requireUser();
-  const card = await prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId } });
+  const card = await prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } } });
   const cards = await prisma.memoryCard.findMany({ where: { subjectId: card.subjectId } });
   const chapters = groupMemoryCards(cards);
   const currentIndex = chapters.findIndex((chapter) => chapter.cards.some((item) => item.id === cardId));
@@ -123,7 +125,7 @@ export async function updateMemoryChapterAction(cardIds: string[], formData: For
   const chapter = text(formData, 'chapter').slice(0, 120);
   const chapterOrder = Math.min(9999, Math.max(-9999, Number.parseInt(text(formData, 'chapterOrder'), 10) || 0));
   if (!chapter || !cardIds.length || cardIds.length > 500) throw new Error('章节名称不能为空。');
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const result = await prisma.memoryCard.updateMany({
     where: { id: { in: cardIds }, subjectId: subject.id },
     data: { chapter, chapterOrder },
@@ -166,7 +168,7 @@ function parseChapterMarkdown(markdown: string) {
 
 export async function updateMemoryChapterDocumentAction(formData: FormData) {
   await requireUser();
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const cardIds = [...new Set(text(formData, 'cardIds').split(',').map((item) => item.trim()).filter(Boolean))];
   if (!cardIds.length || cardIds.length > 500) throw new Error('章节内容无效，请刷新页面后重试。');
 
@@ -218,7 +220,7 @@ export async function markMemoryViewedAction(cardId: string) {
   const now = new Date();
   const dateKey = memoryDateKey(now);
   const [card, settings] = await Promise.all([
-    prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId } }),
+    prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } } }),
     prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
   ]);
   const existing = await prisma.memoryReview.findUnique({
@@ -231,7 +233,7 @@ export async function markMemoryViewedAction(cardId: string) {
     await prisma.$transaction([
       prisma.memoryReview.create({ data: { memoryCardId: cardId, dateKey, viewedAt: now } }),
       prisma.memoryCard.update({
-        where: { id: cardId },
+        where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } },
         data: {
           viewCount: { increment: 1 },
           lastViewedAt: now,
@@ -252,7 +254,7 @@ export async function markMemoryMemorizedAction(cardId: string) {
   const now = new Date();
   const dateKey = memoryDateKey(now);
   const [card, settings] = await Promise.all([
-    prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId } }),
+    prisma.memoryCard.findUniqueOrThrow({ where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } } }),
     prisma.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
   ]);
   const existing = await prisma.memoryReview.findUnique({
@@ -267,7 +269,7 @@ export async function markMemoryMemorizedAction(cardId: string) {
         ? prisma.memoryReview.update({ where: { id: existing.id }, data: { memorizedAt: now } })
         : prisma.memoryReview.create({ data: { memoryCardId: cardId, dateKey, viewedAt: now, memorizedAt: now } }),
       prisma.memoryCard.update({
-        where: { id: cardId },
+        where: { id: cardId, subject: { slug: await getCurrentSubjectSlug() } },
         data: {
           ...(!existing ? {
             viewCount: { increment: 1 },

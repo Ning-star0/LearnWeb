@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentSubject, getCurrentSubjectSlug, requireSubjectForm } from '@/lib/current-subject';
+
 import { randomBytes } from 'node:crypto';
 import { AttemptResult, AttemptSource, MasteryOverride, Prisma, QuestionMaterialType, QuestionStatus, QuestionType } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
@@ -71,10 +73,21 @@ async function saveAttachments(formData: FormData, questionId: string) {
   for (const file of files) await saveAttachment(file, questionId);
 }
 
+async function validateQuestionTaxonomy(subjectId: string, textbookId: string, chapterId: string, knowledgePointIds: string[], errorTypeIds: string[]) {
+  const [chapter, points, errors] = await Promise.all([
+    prisma.chapter.findFirst({ where: { id: chapterId, textbookId, textbook: { subjectId } }, select: { id: true } }),
+    prisma.knowledgePoint.count({ where: { id: { in: knowledgePointIds }, chapter: { textbook: { subjectId } } } }),
+    prisma.errorType.count({ where: { id: { in: errorTypeIds }, subjectId } }),
+  ]);
+  if (!chapter || points !== new Set(knowledgePointIds).size || errors !== new Set(errorTypeIds).size) {
+    throw new Error('教材、章节、知识点和错误类型必须属于当前学科。');
+  }
+}
+
 export async function createQuestionAction(formData: FormData) {
   await requireUser();
-  const subject = await prisma.subject.findUnique({ where: { slug: 'mathematics' } });
-  if (!subject) throw new Error('数学学科尚未初始化。');
+  const subject = await requireSubjectForm(formData);
+  if (!subject) throw new Error('当前学科尚未初始化。');
 
   const title = text(formData, 'title');
   const bodyMarkdown = text(formData, 'bodyMarkdown');
@@ -95,6 +108,7 @@ export async function createQuestionAction(formData: FormData) {
 
   const knowledgePointIds = formData.getAll('knowledgePointIds').map(String);
   const errorTypeIds = formData.getAll('errorTypeIds').map(String);
+  await validateQuestionTaxonomy(subject.id, textbookId, chapterId, knowledgePointIds, errorTypeIds);
   const question = await prisma.question.create({
     data: {
       code: questionCode(), externalId: text(formData, 'externalId') || null,
@@ -125,7 +139,8 @@ export async function createQuestionAction(formData: FormData) {
 
 export async function updateQuestionAction(questionId: string, formData: FormData) {
   await requireUser();
-  const existing = await prisma.question.findUnique({ where: { id: questionId } });
+  const subject = await requireSubjectForm(formData);
+  const existing = await prisma.question.findUnique({ where: { id: questionId, subjectId: subject.id } });
   if (!existing) throw new Error('错题不存在。');
   const title = text(formData, 'title');
   const bodyMarkdown = text(formData, 'bodyMarkdown');
@@ -133,6 +148,7 @@ export async function updateQuestionAction(questionId: string, formData: FormDat
   if (!title || !bodyMarkdown || !wrongReason) throw new Error('标题、题目正文和错因为必填项。');
   const knowledgePointIds = formData.getAll('knowledgePointIds').map(String);
   const errorTypeIds = formData.getAll('errorTypeIds').map(String);
+  await validateQuestionTaxonomy(subject.id, text(formData, 'textbookId'), text(formData, 'chapterId'), knowledgePointIds, errorTypeIds);
   await prisma.$transaction(async (tx) => {
     await tx.questionKnowledgePoint.deleteMany({ where: { questionId } });
     await tx.questionErrorType.deleteMany({ where: { questionId } });
@@ -165,7 +181,7 @@ export async function updateQuestionAction(questionId: string, formData: FormDat
 
 export async function deleteQuestionAction(questionId: string) {
   await requireUser();
-  await prisma.question.update({ where: { id: questionId }, data: { status: 'DELETED', deletedAt: new Date() } });
+  await prisma.question.update({ where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() } }, data: { status: 'DELETED', deletedAt: new Date() } });
   revalidatePath('/questions'); revalidatePath('/trash');
   redirect('/questions?deleted=1');
 }
@@ -173,8 +189,8 @@ export async function deleteQuestionAction(questionId: string) {
 export async function restoreQuestionAction(questionId: string) {
   await requireUser();
   await prisma.$transaction(async (tx) => {
-    const question = await tx.question.findFirst({ where: { id: questionId, subject: { slug: 'mathematics' }, status: QuestionStatus.DELETED } });
-    if (!question) throw new Error('回收站中找不到这道数学错题。');
+    const question = await tx.question.findFirst({ where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() }, status: QuestionStatus.DELETED } });
+    if (!question) throw new Error('回收站中找不到这道错题。');
     await tx.question.update({ where: { id: questionId }, data: { status: QuestionStatus.ACTIVE, deletedAt: null } });
     await recalculateQuestionInTransaction(tx, questionId);
     await tx.auditLog.create({ data: { action: 'QUESTION_RESTORED', entity: 'Question', entityId: questionId } });
@@ -184,7 +200,7 @@ export async function restoreQuestionAction(questionId: string) {
 
 export async function deleteAttachmentAction(attachmentId: string) {
   await requireUser();
-  const attachment = await prisma.attachment.findFirst({ where: { id: attachmentId, question: { subject: { slug: 'mathematics' } } }, select: { id: true, questionId: true, deletedAt: true } });
+  const attachment = await prisma.attachment.findFirst({ where: { id: attachmentId, question: { subject: { slug: await getCurrentSubjectSlug() } } }, select: { id: true, questionId: true, deletedAt: true } });
   if (!attachment || attachment.deletedAt) throw new Error('图片不存在或已经删除。');
   await prisma.$transaction([
     prisma.attachment.update({ where: { id: attachment.id }, data: { deletedAt: new Date() } }),
@@ -195,7 +211,7 @@ export async function deleteAttachmentAction(attachmentId: string) {
 
 export async function restoreAttachmentAction(attachmentId: string) {
   await requireUser();
-  const attachment = await prisma.attachment.findFirst({ where: { id: attachmentId, deletedAt: { not: null }, question: { subject: { slug: 'mathematics' }, status: { not: QuestionStatus.DELETED } } }, select: { id: true, questionId: true } });
+  const attachment = await prisma.attachment.findFirst({ where: { id: attachmentId, deletedAt: { not: null }, question: { subject: { slug: await getCurrentSubjectSlug() }, status: { not: QuestionStatus.DELETED } } }, select: { id: true, questionId: true } });
   if (!attachment) throw new Error('图片不存在，或所属题目尚未恢复。');
   await prisma.$transaction([
     prisma.attachment.update({ where: { id: attachment.id }, data: { deletedAt: null } }),
@@ -214,7 +230,7 @@ export async function recordAttemptAction(questionId: string, formData: FormData
   const confidence = optionalBoundedNumber(formData, 'confidence', 1, 5);
   const change = await prisma.$transaction(async (tx) => {
     const [question, settings] = await Promise.all([
-      tx.question.findFirst({ where: { id: questionId, subject: { slug: 'mathematics' }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } } }),
+      tx.question.findFirst({ where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } } }),
       tx.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
     ]);
     if (!question) throw new Error('错题不存在、已归档或已删除。');
@@ -254,7 +270,7 @@ export async function recordQuickAttemptAction(questionId: string, result: Attem
   const change = await prisma.$transaction(async (tx) => {
     const [question, settings] = await Promise.all([
       tx.question.findFirst({
-        where: { id: questionId, subject: { slug: 'mathematics' }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } },
+        where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() }, status: { in: [QuestionStatus.ACTIVE, QuestionStatus.MASTERED] } },
       }),
       tx.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
     ]);
@@ -287,7 +303,7 @@ export async function updateAttemptAction(attemptId: string, formData: FormData)
   const confidence = optionalBoundedNumber(formData, 'confidence', 1, 5);
   const questionId = await prisma.$transaction(async (tx) => {
     const attempt = await tx.attempt.findFirst({
-      where: { id: attemptId, question: { subject: { slug: 'mathematics' }, status: { not: QuestionStatus.DELETED } } },
+      where: { id: attemptId, question: { subject: { slug: await getCurrentSubjectSlug() }, status: { not: QuestionStatus.DELETED } } },
       select: { questionId: true },
     });
     if (!attempt) throw new Error('重做记录不存在。');
@@ -314,7 +330,7 @@ export async function deleteAttemptAction(attemptId: string) {
   await requireUser();
   const questionId = await prisma.$transaction(async (tx) => {
     const attempt = await tx.attempt.findFirst({
-      where: { id: attemptId, question: { subject: { slug: 'mathematics' }, status: { not: QuestionStatus.DELETED } } },
+      where: { id: attemptId, question: { subject: { slug: await getCurrentSubjectSlug() }, status: { not: QuestionStatus.DELETED } } },
       select: { questionId: true },
     });
     if (!attempt) throw new Error('重做记录不存在。');
@@ -332,7 +348,7 @@ export async function setMasteryOverrideAction(questionId: string, override: Mas
   if (override !== 'AUTO' && !Object.values(MasteryOverride).includes(override)) throw new Error('掌握状态操作无效。');
   await prisma.$transaction(async (tx) => {
     const question = await tx.question.findFirst({
-      where: { id: questionId, subject: { slug: 'mathematics' }, status: { not: QuestionStatus.DELETED } },
+      where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() }, status: { not: QuestionStatus.DELETED } },
     });
     if (!question) throw new Error('错题不存在。');
     await tx.question.update({ where: { id: questionId }, data: {
@@ -357,7 +373,7 @@ export async function setQuestionArchivedAction(questionId: string, archived: bo
   await requireUser();
   await prisma.$transaction(async (tx) => {
     const question = await tx.question.findFirst({
-      where: { id: questionId, subject: { slug: 'mathematics' }, status: { not: QuestionStatus.DELETED } },
+      where: { id: questionId, subject: { slug: await getCurrentSubjectSlug() }, status: { not: QuestionStatus.DELETED } },
     });
     if (!question) throw new Error('错题不存在。');
     await tx.question.update({
@@ -395,7 +411,7 @@ async function recalculateQuestionInTransaction(tx: Prisma.TransactionClient, qu
 
 export async function createTextbookAction(formData: FormData) {
   await requireUser();
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await requireSubjectForm(formData);
   const name = text(formData, 'name'); if (!name) return;
   const created = await prisma.textbook.create({ data: { subjectId: subject.id, name, description: text(formData, 'description') || null } });
   await prisma.auditLog.create({ data: { action: 'TEXTBOOK_CREATED', entity: 'Textbook', entityId: created.id } });
@@ -405,13 +421,13 @@ export async function createTextbookAction(formData: FormData) {
 export async function createChapterAction(formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); const textbookId = text(formData, 'textbookId'); if (!name || !textbookId) return;
-  const math = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await getCurrentSubject();
   const parentId = text(formData, 'parentId') || null;
   const [book, parent] = await Promise.all([
-    prisma.textbook.findFirst({ where: { id: textbookId, subjectId: math.id } }),
+    prisma.textbook.findFirst({ where: { id: textbookId, subjectId: subject.id } }),
     parentId ? prisma.chapter.findUnique({ where: { id: parentId } }) : null,
   ]);
-  if (!book || (parent && parent.textbookId !== book.id)) throw new Error('教材或父章节无效。');
+  if (!book || (parentId && !parent) || (parent && parent.textbookId !== book.id)) throw new Error('教材或父章节无效。');
   const created = await prisma.chapter.create({ data: { name, textbookId, parentId } });
   await prisma.auditLog.create({ data: { action: 'CHAPTER_CREATED', entity: 'Chapter', entityId: created.id } });
   revalidatePath('/textbooks'); revalidatePath('/knowledge-points'); revalidatePath('/questions/new');
@@ -420,7 +436,7 @@ export async function createChapterAction(formData: FormData) {
 export async function createKnowledgePointAction(formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); const chapterId = text(formData, 'chapterId'); if (!name || !chapterId) return;
-  const chapter = await prisma.chapter.findFirst({ where: { id: chapterId, textbook: { subject: { slug: 'mathematics' } } } });
+  const chapter = await prisma.chapter.findFirst({ where: { id: chapterId, textbook: { subject: { slug: await getCurrentSubjectSlug() } } } });
   if (!chapter) throw new Error('章节无效。');
   const created = await prisma.knowledgePoint.create({ data: { name, chapterId, description: text(formData, 'description') || null } });
   await prisma.auditLog.create({ data: { action: 'KNOWLEDGE_POINT_CREATED', entity: 'KnowledgePoint', entityId: created.id } });
@@ -429,7 +445,7 @@ export async function createKnowledgePointAction(formData: FormData) {
 
 export async function createErrorTypeAction(formData: FormData) {
   await requireUser();
-  const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+  const subject = await requireSubjectForm(formData);
   const name = text(formData, 'name'); if (!name) return;
   const created = await prisma.errorType.create({ data: { subjectId: subject.id, name, description: text(formData, 'description') || null } });
   await prisma.auditLog.create({ data: { action: 'ERROR_TYPE_CREATED', entity: 'ErrorType', entityId: created.id } });
@@ -445,7 +461,7 @@ function sortOrder(formData: FormData) {
 export async function updateTextbookAction(textbookId: string, formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); if (!name) throw new Error('教材名称不能为空。');
-  const book = await prisma.textbook.findFirst({ where: { id: textbookId, subject: { slug: 'mathematics' } } });
+  const book = await prisma.textbook.findFirst({ where: { id: textbookId, subject: { slug: await getCurrentSubjectSlug() } } });
   if (!book) throw new Error('教材不存在。');
   await prisma.textbook.update({ where: { id: book.id }, data: { name, description: text(formData, 'description') || null, sortOrder: sortOrder(formData), active: formData.get('active') === 'on' } });
   await prisma.auditLog.create({ data: { action: 'TEXTBOOK_UPDATED', entity: 'Textbook', entityId: book.id } });
@@ -455,7 +471,7 @@ export async function updateTextbookAction(textbookId: string, formData: FormDat
 export async function updateChapterAction(chapterId: string, formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); if (!name) throw new Error('章节名称不能为空。');
-  const chapter = await prisma.chapter.findFirst({ where: { id: chapterId, textbook: { subject: { slug: 'mathematics' } } } });
+  const chapter = await prisma.chapter.findFirst({ where: { id: chapterId, textbook: { subject: { slug: await getCurrentSubjectSlug() } } } });
   if (!chapter) throw new Error('章节不存在。');
   const parentId = text(formData, 'parentId') || null;
   if (parentId === chapter.id) throw new Error('章节不能以自己为父章节。');
@@ -476,10 +492,10 @@ export async function mergeChapterAction(sourceId: string, formData: FormData) {
   if (!targetId || targetId === sourceId) throw new Error('请选择同一本教材中的不同目标章节。');
   await prisma.$transaction(async (tx) => {
     const [source, target] = await Promise.all([
-      tx.chapter.findFirst({ where: { id: sourceId, textbook: { subject: { slug: 'mathematics' } } }, include: { children: true, knowledgePoints: true } }),
-      tx.chapter.findFirst({ where: { id: targetId, textbook: { subject: { slug: 'mathematics' } } }, include: { children: true, knowledgePoints: true } }),
+      tx.chapter.findFirst({ where: { id: sourceId, textbook: { subject: { slug: await getCurrentSubjectSlug() } } }, include: { children: true, knowledgePoints: true } }),
+      tx.chapter.findFirst({ where: { id: targetId, textbook: { subject: { slug: await getCurrentSubjectSlug() } } }, include: { children: true, knowledgePoints: true } }),
     ]);
-    if (!source || !target || source.textbookId !== target.textbookId) throw new Error('来源和目标章节必须属于同一本数学教材。');
+    if (!source || !target || source.textbookId !== target.textbookId) throw new Error('来源和目标章节必须属于同一本教材。');
     const all = await tx.chapter.findMany({ where: { textbookId: source.textbookId }, select: { id: true, parentId: true } });
     const byId = new Map(all.map((item) => [item.id, item])); let cursor: string | null = target.id;
     while (cursor) { if (cursor === source.id) throw new Error('不能把章节合并到自己的子章节。'); cursor = byId.get(cursor)?.parentId ?? null; }
@@ -511,7 +527,7 @@ export async function mergeChapterAction(sourceId: string, formData: FormData) {
 export async function updateKnowledgePointAction(pointId: string, formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); if (!name) throw new Error('知识点名称不能为空。');
-  const point = await prisma.knowledgePoint.findFirst({ where: { id: pointId, chapter: { textbook: { subject: { slug: 'mathematics' } } } } });
+  const point = await prisma.knowledgePoint.findFirst({ where: { id: pointId, chapter: { textbook: { subject: { slug: await getCurrentSubjectSlug() } } } } });
   if (!point) throw new Error('知识点不存在。');
   await prisma.knowledgePoint.update({ where: { id: point.id }, data: { name, description: text(formData, 'description') || null, active: formData.get('active') === 'on' } });
   await prisma.auditLog.create({ data: { action: 'KNOWLEDGE_POINT_UPDATED', entity: 'KnowledgePoint', entityId: point.id } });
@@ -523,8 +539,8 @@ export async function mergeKnowledgePointAction(sourceId: string, formData: Form
   if (!targetId || targetId === sourceId) throw new Error('请选择不同的目标知识点。');
   await prisma.$transaction(async (tx) => {
     const [source, target] = await Promise.all([
-      tx.knowledgePoint.findFirst({ where: { id: sourceId, chapter: { textbook: { subject: { slug: 'mathematics' } } } } }),
-      tx.knowledgePoint.findFirst({ where: { id: targetId, chapter: { textbook: { subject: { slug: 'mathematics' } } } } }),
+      tx.knowledgePoint.findFirst({ where: { id: sourceId, chapter: { textbook: { subject: { slug: await getCurrentSubjectSlug() } } } } }),
+      tx.knowledgePoint.findFirst({ where: { id: targetId, chapter: { textbook: { subject: { slug: await getCurrentSubjectSlug() } } } } }),
     ]);
     if (!source || !target) throw new Error('来源或目标知识点不存在。');
     const links = await tx.questionKnowledgePoint.findMany({ where: { knowledgePointId: source.id } });
@@ -543,7 +559,7 @@ export async function mergeKnowledgePointAction(sourceId: string, formData: Form
 export async function updateErrorTypeAction(errorTypeId: string, formData: FormData) {
   await requireUser();
   const name = text(formData, 'name'); if (!name) throw new Error('错误类型名称不能为空。');
-  const item = await prisma.errorType.findFirst({ where: { id: errorTypeId, subject: { slug: 'mathematics' } } });
+  const item = await prisma.errorType.findFirst({ where: { id: errorTypeId, subject: { slug: await getCurrentSubjectSlug() } } });
   if (!item) throw new Error('错误类型不存在。');
   await prisma.errorType.update({ where: { id: item.id }, data: { name, description: text(formData, 'description') || null, active: formData.get('active') === 'on' } });
   await prisma.auditLog.create({ data: { action: 'ERROR_TYPE_UPDATED', entity: 'ErrorType', entityId: item.id } });
@@ -554,8 +570,8 @@ export async function mergeErrorTypeAction(sourceId: string, formData: FormData)
   await requireUser(); const targetId = text(formData, 'targetId');
   if (!targetId || targetId === sourceId) throw new Error('请选择不同的目标错误类型。');
   await prisma.$transaction(async (tx) => {
-    const math = await tx.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
-    const [source, target] = await Promise.all([tx.errorType.findFirst({ where: { id: sourceId, subjectId: math.id } }), tx.errorType.findFirst({ where: { id: targetId, subjectId: math.id } })]);
+    const subject = await tx.subject.findUniqueOrThrow({ where: { slug: await getCurrentSubjectSlug() } });
+    const [source, target] = await Promise.all([tx.errorType.findFirst({ where: { id: sourceId, subjectId: subject.id } }), tx.errorType.findFirst({ where: { id: targetId, subjectId: subject.id } })]);
     if (!source || !target) throw new Error('来源或目标错误类型不存在。');
     const links = await tx.questionErrorType.findMany({ where: { errorTypeId: source.id } });
     for (const link of links) {

@@ -1,5 +1,8 @@
 'use client';
 
+import { dataStructureQuestionPrompt, dataStructureQuestionTemplate } from '@/lib/data-structure-import';
+import type { StudySubjectSlug } from '@/lib/study-subjects';
+
 import { useActionState, useState } from 'react';
 import { AlertCircle, Check, CheckCircle2, Copy, FileJson, FileText, LoaderCircle, Upload } from 'lucide-react';
 import { confirmImportJobAction, previewJsonImportAction, previewMarkdownImportAction, type ImportPreviewState, type JsonImportPreviewState } from '@/app/actions/import-actions';
@@ -126,7 +129,9 @@ ${formulaTemplate}
 现在请整理我接下来提供的题目内容：
 `;
 
-export function ImportCenter() {
+export function ImportCenter({ subjectSlug = 'mathematics' }: { subjectSlug?: StudySubjectSlug }) {
+  const activePrompt = subjectSlug === 'mathematics' ? aiPrompt : dataStructureQuestionPrompt;
+  const activeTemplate = subjectSlug === 'mathematics' ? template : dataStructureQuestionTemplate;
   const [state, previewAction, pending] = useActionState<ImportPreviewState, FormData>(previewMarkdownImportAction, {});
   const [revision, setRevision] = useState(0);
   const [previewRevision, setPreviewRevision] = useState(-1);
@@ -138,6 +143,7 @@ export function ImportCenter() {
 
   return <div className="space-y-5">
     <form action={previewAction} onSubmit={() => setPreviewRevision(revision)} className="atlas-card p-6">
+      <input type="hidden" name="subjectSlug" value={subjectSlug} />
       <div className="flex items-center gap-3">
         <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><FileText className="size-5" /></div>
         <div><h2 className="font-semibold text-slate-900">标准 Markdown / ZIP 导入</h2><p className="mt-1 text-xs text-slate-400">支持粘贴、多选 .md，或单独上传含 questions/ 与 images/ 的 ZIP；预览会检查格式、分类、重复项和真实图片内容。</p></div>
@@ -150,8 +156,8 @@ export function ImportCenter() {
       <details className="mt-4 overflow-hidden rounded-xl border border-blue-200 bg-blue-50/60">
         <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-blue-950">总提示词：复制后直接粘贴题目</summary>
         <div className="border-t border-blue-200 px-4 pb-4 pt-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><p className="text-xs leading-6 text-blue-900">只复制这一份提示词发给 AI，然后在末尾粘贴题目和出处信息。模板、公式排版和无答案规则已经全部包含在里面。</p><button type="button" onClick={async () => { await navigator.clipboard.writeText(aiPrompt); setCopied('prompt'); window.setTimeout(() => setCopied(null), 2000); }} className="atlas-button-secondary shrink-0">{copied === 'prompt' ? <Check className="size-4" /> : <Copy className="size-4" />}{copied === 'prompt' ? '已复制' : '复制总提示词'}</button></div>
-          <pre className="mt-3 max-h-[440px] overflow-auto rounded-xl border border-blue-100 bg-white/80 p-4 text-xs leading-5 text-slate-700 shadow-inner"><code>{aiPrompt}</code></pre>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><p className="text-xs leading-6 text-blue-900">只复制这一份提示词发给 AI，然后在末尾粘贴题目和出处信息。模板、公式排版和无答案规则已经全部包含在里面。</p><button type="button" onClick={async () => { await navigator.clipboard.writeText(activePrompt); setCopied('prompt'); window.setTimeout(() => setCopied(null), 2000); }} className="atlas-button-secondary shrink-0">{copied === 'prompt' ? <Check className="size-4" /> : <Copy className="size-4" />}{copied === 'prompt' ? '已复制' : '复制总提示词'}</button></div>
+          <pre className="mt-3 max-h-[440px] overflow-auto rounded-xl border border-blue-100 bg-white/80 p-4 text-xs leading-5 text-slate-700 shadow-inner"><code>{activePrompt}</code></pre>
         </div>
       </details>
       <details className="hidden">
@@ -166,7 +172,7 @@ export function ImportCenter() {
             <button
               type="button"
               onClick={async () => {
-                await navigator.clipboard.writeText(template);
+                await navigator.clipboard.writeText(activeTemplate);
                 setCopied('template');
                 window.setTimeout(() => setCopied(null), 2000);
               }}
@@ -179,10 +185,10 @@ export function ImportCenter() {
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-blue-100 bg-white p-3"><div className="font-semibold text-slate-700">出处不会混淆</div><p className="mt-1 text-[11px] leading-5 text-slate-500">例题显示“例”，课后与习题册显示“练习”；同号题再用书名区分。</p></div>
             <div className="rounded-lg border border-blue-100 bg-white p-3"><div className="font-semibold text-slate-700">可选元数据</div><p className="mt-1 text-[11px] leading-5 text-slate-500">标题、页码、题号、知识点、标签、图片、复习日期和 external_id。</p></div>
-            <div className="rounded-lg border border-blue-100 bg-white p-3"><div className="font-semibold text-slate-700">数学题干</div><p className="mt-1 text-[11px] leading-5 text-slate-500">只写题目与必要条件，不记录原答案、正确答案或标准解法；公式支持 $...$ 和 $$...$$。</p></div>
+            <div className="rounded-lg border border-blue-100 bg-white p-3"><div className="font-semibold text-slate-700">题干</div><p className="mt-1 text-[11px] leading-5 text-slate-500">只写题目与必要条件，不记录原答案、正确答案或标准解法；公式支持 $...$ 和 $$...$$。</p></div>
             <div className="rounded-lg border border-blue-100 bg-white p-3"><div className="font-semibold text-slate-700">一次录入多题</div><p className="mt-1 text-[11px] leading-5 text-slate-500">每道题重复一份从 YAML 的 --- 到“复盘备注”的完整结构，直接首尾相接。</p></div>
           </div>
-          <pre className="mt-3 max-h-[520px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-5 text-slate-100"><code>{template}</code></pre>
+          <pre className="mt-3 max-h-[520px] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-5 text-slate-100"><code>{activeTemplate}</code></pre>
         </div>
       </details>
       <details className="hidden">

@@ -1,3 +1,4 @@
+import { getCurrentSubjectSlug } from '@/lib/current-subject';
 import Image from 'next/image';
 import { AttemptResult } from '@prisma/client';
 import { ArrowLeft, Check, ImageIcon, SlidersHorizontal, X } from 'lucide-react';
@@ -22,7 +23,7 @@ export default async function PracticeQuestionPage({ params, searchParams }: {
 }) {
   const [{ id }, notice] = await Promise.all([params, searchParams]);
   const question = await prisma.question.findUnique({
-    where: { id },
+    where: { id, subject: { slug: await getCurrentSubjectSlug() } },
     include: { textbook: true, chapter: true, knowledgePoints: { include: { knowledgePoint: true }, orderBy: { primary: 'desc' } }, attachments: { where: { deletedAt: null } } },
   });
   if (!question || question.status === 'DELETED') notFound();

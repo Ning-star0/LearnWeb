@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { QuestionMaterialType, QuestionType } from '@prisma/client';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+import { importSubjectNames, importSubjectSlug, type StudySubjectSlug } from '../study-subjects';
 
 const questionTypes = {
   单选题: QuestionType.SINGLE_CHOICE,
@@ -11,6 +12,7 @@ const questionTypes = {
   证明题: QuestionType.PROOF,
   判断题: QuestionType.TRUE_FALSE,
   综合题: QuestionType.COMPREHENSIVE,
+  算法设计题: QuestionType.COMPREHENSIVE,
   其他: QuestionType.OTHER,
 } as const;
 
@@ -22,7 +24,7 @@ const frontMatterSchema = z.object({
   schema_version: z.literal('1.0'),
   external_id: z.string().trim().min(1).max(160).optional(),
   title: z.string().trim().min(1).max(200).optional(),
-  subject: z.enum(['数学', 'mathematics', 'MATH']),
+  subject: z.enum(importSubjectNames),
   book: z.string().trim().min(1).max(160),
   chapter_path: z.array(z.string().trim().min(1).max(160)).min(1).max(12),
   material_type: z.enum(['例题', '习题']).default('习题'),
@@ -42,6 +44,7 @@ const frontMatterSchema = z.object({
 }).strict();
 
 export type ParsedImportQuestion = {
+  subjectSlug: StudySubjectSlug;
   sourceName: string;
   documentIndex: number;
   schemaVersion: '1.0';
@@ -151,6 +154,7 @@ function parseOne(document: string, sourceName: string, documentIndex: number): 
   const sourceQuestionNumber = data.source?.question_number === undefined ? null : String(data.source.question_number);
 
   return {
+    subjectSlug: importSubjectSlug(data.subject),
     sourceName,
     documentIndex,
     schemaVersion: '1.0',

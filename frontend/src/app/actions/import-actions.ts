@@ -1,5 +1,7 @@
 'use server';
 
+import { getCurrentSubject, getCurrentSubjectSlug, requireSubjectForm } from '@/lib/current-subject';
+
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,6 +17,7 @@ import { calculateMastery } from '@/lib/mastery';
 import { prisma } from '@/lib/prisma';
 import { nextQuestionReviewAt, questionReviewIntervals } from '@/lib/question-schedule';
 import { questionReference } from '@/lib/question-reference';
+import { importSubjectIssue, isStudySubject, type StudySubjectSlug } from '@/lib/study-subjects';
 
 export type PreviewRow = {
   key: string;
@@ -32,7 +35,7 @@ export type PreviewRow = {
   conflict: null | { questionId: string; code: string; title: string; reason: string };
 };
 
-type StoredPreview = { items: ParsedImportQuestion[]; rows: PreviewRow[]; parseErrors: ImportParseError[]; autoCreateTaxonomy?: boolean };
+type StoredPreview = { subjectSlug?: StudySubjectSlug; items: ParsedImportQuestion[]; rows: PreviewRow[]; parseErrors: ImportParseError[]; autoCreateTaxonomy?: boolean };
 
 export type ImportPreviewState = {
   error?: string;
@@ -289,6 +292,7 @@ export async function previewMarkdownImportAction(_previous: ImportPreviewState,
   await requireUser();
   let storedFileName: string | null = null;
   try {
+    await requireSubjectForm(formData);
     const input = await readImportInputs(formData);
     const autoCreateTaxonomy = formData.get('autoCreateTaxonomy') === 'on';
     const items: ParsedImportQuestion[] = [];
@@ -302,12 +306,14 @@ export async function previewMarkdownImportAction(_previous: ImportPreviewState,
     }
     if (documentCount > 1000) throw new Error('单次导入不能超过 1000 道题。');
 
-    const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } });
+    const subject = await getCurrentSubject();
     const rows: PreviewRow[] = [];
     for (const item of items) {
       const taxonomy = await resolveTaxonomy(prisma, subject.id, item, autoCreateTaxonomy);
       const conflict = await findConflict(prisma, subject.id, item, taxonomy);
       const issues = [...taxonomy.issues];
+      const subjectIssue = importSubjectIssue(item.subjectSlug, subject.slug);
+      if (subjectIssue) issues.unshift(subjectIssue);
       if (item.imageFiles.length && !input.zip) issues.push('image_files 只能通过包含 images/ 目录的 ZIP 包导入');
       if (input.zip) {
         for (const imageFile of item.imageFiles) {
@@ -343,7 +349,7 @@ export async function previewMarkdownImportAction(_previous: ImportPreviewState,
         title: '解析失败', book: '—', chapter: '—', valid: false, issues: [error.message], conflict: null,
       });
     }
-    const stored: StoredPreview = { items, rows, parseErrors, autoCreateTaxonomy };
+    const stored: StoredPreview = { subjectSlug: subject.slug, items, rows, parseErrors, autoCreateTaxonomy };
     if (input.archiveBuffer) storedFileName = await savePendingArchive(input.archiveBuffer);
     const job = await prisma.importJob.create({
       data: {
@@ -397,7 +403,7 @@ export async function previewJsonImportAction(_previous: JsonImportPreviewState,
       const exportedSubject = subjectsByOldId.get(item.subjectId)!;
       const databaseSubject = databaseSubjects.get(exportedSubject.slug);
       const issues: string[] = [];
-      if (exportedSubject.slug !== 'mathematics') issues.push(`当前版本只导入数学题，暂不导入 ${exportedSubject.name} 的具体题目`);
+      if (!isStudySubject(exportedSubject.slug)) issues.push(`暂不导入尚未启用的学科：${exportedSubject.name}`);
       const conflict = databaseSubject ? await findJsonConflict(prisma, databaseSubject.id, item) : null;
       rows.push({
         key: `json:${item.id}`, sourceName: files[0].name, documentIndex: index + 1, title: item.title,
@@ -468,7 +474,7 @@ async function materializeJsonTaxonomy(tx: Prisma.TransactionClient, data: FullJ
     if (!target) {
       target = await tx.subject.create({ data: {
         slug: subject.slug, name: subject.name, shortName: subject.shortName, description: subject.description,
-        icon: subject.icon, color: subject.color, enabled: subject.slug === 'mathematics', sortOrder: subject.sortOrder,
+        icon: subject.icon, color: subject.color, enabled: isStudySubject(subject.slug), sortOrder: subject.sortOrder,
       } });
       maps.created.subjectIds.push(target.id);
     }
@@ -652,6 +658,13 @@ export async function confirmImportJobAction(jobId: string, formData: FormData) 
     redirect(`/imports?completed=${jobId}`);
   }
   const preflightPreview = storedPreview(preflightJob.preview);
+  const currentSubject = await getCurrentSubject();
+  const scopeIssue = importSubjectIssue(preflightPreview.subjectSlug, currentSubject.slug);
+  if (scopeIssue) throw new Error(scopeIssue);
+  for (const item of preflightPreview.items) {
+    const issue = importSubjectIssue(item.subjectSlug, currentSubject.slug);
+    if (issue) throw new Error(issue);
+  }
   const preparedImages = new Map<string, PreparedImage>();
   if (preflightJob.sourceType === ImportSourceType.ZIP) {
     const zip = await readStoredZip(preflightJob.storedFileName);
@@ -675,7 +688,7 @@ export async function confirmImportJobAction(jobId: string, formData: FormData) 
       if (job.updatedAt.getTime() !== preflightJob.updatedAt.getTime()) throw new Error('导入预览已经变化，请重新生成预览。');
     if (preview.parseErrors.length || preview.rows.some((row) => !row.valid)) throw new Error('预览仍有错误，修正后请重新生成预览。');
     const [subject, settings] = await Promise.all([
-      tx.subject.findUniqueOrThrow({ where: { slug: 'mathematics' } }),
+      tx.subject.findUniqueOrThrow({ where: { slug: await getCurrentSubjectSlug() } }),
       tx.learningSettings.upsert({ where: { id: 'learning' }, update: {}, create: {} }),
     ]);
     const automaticReviewAt = nextQuestionReviewAt(new Date(), questionReviewIntervals(settings.reviewIntervals)[0]);

@@ -1,3 +1,4 @@
+import type { StudySubjectSlug } from '@/lib/study-subjects';
 import { ImagePlus, Save } from 'lucide-react';
 
 type InitialQuestion = {
@@ -9,13 +10,14 @@ type InitialQuestion = {
   knowledgePoints: { knowledgePointId: string }[]; errorTypes: { errorTypeId: string }[];
 };
 
-export function QuestionForm({ action, textbooks, chapters, knowledgePoints, errorTypes, initial }: {
+export function QuestionForm({ action, textbooks, chapters, knowledgePoints, errorTypes, initial, subjectSlug }: {
   action: (formData: FormData) => void | Promise<void>;
   textbooks: { id: string; name: string }[];
   chapters: { id: string; name: string; textbook: { name: string } }[];
   knowledgePoints: { id: string; name: string; chapter: { name: string } }[];
   errorTypes: { id: string; name: string }[];
   initial?: InitialQuestion;
+  subjectSlug: StudySubjectSlug;
 }) {
   const selectedKnowledge = new Set(initial?.knowledgePoints.map((item) => item.knowledgePointId));
   const selectedErrors = new Set(initial?.errorTypes.map((item) => item.errorTypeId));
@@ -25,15 +27,16 @@ export function QuestionForm({ action, textbooks, chapters, knowledgePoints, err
     : new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   return (
     <form action={action} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <input type="hidden" name="subjectSlug" value={subjectSlug} />
       <div className="atlas-card p-6 sm:p-7">
         <div className="grid gap-5 md:grid-cols-2">
-          <label className="md:col-span-2"><span className="atlas-label">辅助标题 *</span><input name="title" className="atlas-input" required defaultValue={initial?.title} placeholder="例如：泰勒展开确定五阶无穷小参数" /></label>
-          <label><span className="atlas-label">外部标识</span><input name="externalId" className="atlas-input" defaultValue={initial?.externalId || ''} placeholder="例如 math-2026-000001" /></label>
+          <label className="md:col-span-2"><span className="atlas-label">辅助标题 *</span><input name="title" className="atlas-input" required defaultValue={initial?.title} placeholder={subjectSlug === 'mathematics' ? '例如：泰勒展开确定五阶无穷小参数' : '例如：单链表逆置的指针更新'} /></label>
+          <label><span className="atlas-label">外部标识</span><input name="externalId" className="atlas-input" defaultValue={initial?.externalId || ''} placeholder={subjectSlug === 'mathematics' ? '例如 math-2026-000001' : '例如 ds-2026-000001'} /></label>
           <label><span className="atlas-label">首次做错日期 *</span><input name="occurredAt" type="date" required className="atlas-input" defaultValue={occurredValue} /></label>
           <label><span className="atlas-label">教材 *</span><select name="textbookId" className="atlas-input" required defaultValue={initial?.textbookId}><option value="">选择教材</option>{textbooks.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label><span className="atlas-label">章节 *</span><select name="chapterId" className="atlas-input" required defaultValue={initial?.chapterId}><option value="">选择章节</option>{chapters.map((item) => <option key={item.id} value={item.id}>{item.textbook.name} / {item.name}</option>)}</select></label>
           <label><span className="atlas-label">出处类型 *</span><select name="materialType" className="atlas-input" required defaultValue={initial?.materialType || 'EXERCISE'}><option value="EXAMPLE">书上例题（显示“例”）</option><option value="EXERCISE">课后或习题册（显示“练习”）</option></select></label>
-          <label><span className="atlas-label">题型</span><select name="questionType" className="atlas-input" defaultValue={initial?.questionType || 'CALCULATION'}><option value="SINGLE_CHOICE">单选题</option><option value="MULTIPLE_CHOICE">多选题</option><option value="FILL_BLANK">填空题</option><option value="CALCULATION">计算题</option><option value="PROOF">证明题</option><option value="TRUE_FALSE">判断题</option><option value="COMPREHENSIVE">综合题</option><option value="OTHER">其他</option></select></label>
+          <label><span className="atlas-label">题型</span><select name="questionType" className="atlas-input" defaultValue={initial?.questionType || (subjectSlug === 'mathematics' ? 'CALCULATION' : 'SINGLE_CHOICE')}><option value="SINGLE_CHOICE">单选题</option><option value="MULTIPLE_CHOICE">多选题</option><option value="FILL_BLANK">填空题</option><option value="CALCULATION">计算题</option><option value="PROOF">证明题</option><option value="TRUE_FALSE">判断题</option><option value="COMPREHENSIVE">{subjectSlug === 'mathematics' ? '综合题' : '综合题 / 算法设计题'}</option><option value="OTHER">其他</option></select></label>
           <label><span className="atlas-label">书本页码</span><input name="sourcePage" className="atlas-input" defaultValue={initial?.sourcePage || ''} placeholder="例如 36" /></label>
           <label><span className="atlas-label">书本题号（建议必填）</span><input name="sourceQuestionNumber" className="atlas-input" defaultValue={initial?.sourceQuestionNumber || ''} placeholder="例如 1.9；列表显示为例 1.9 或练习 1.9" /></label>
           <label><span className="atlas-label">{initial ? '下次复习时间' : '首次重做时间'}</span><input name="nextReviewAt" type="datetime-local" className="atlas-input" defaultValue={reviewValue} /><span className="mt-1.5 block text-[11px] leading-5 text-slate-400">{initial ? '可手动调整下一次重做时间。' : '留空时按学习规则自动安排，默认约 48 小时后第一次闭卷重做。'}</span></label>
@@ -43,7 +46,7 @@ export function QuestionForm({ action, textbooks, chapters, knowledgePoints, err
           <label className="md:col-span-2"><span className="atlas-label">我的错因 *</span><textarea name="wrongReason" required className="min-h-32 w-full resize-y rounded-xl border border-slate-200 p-4 text-sm leading-6 outline-none focus:border-[var(--atlas-blue)] focus:ring-2 focus:ring-blue-100" defaultValue={initial?.wrongReason} placeholder="记录当时真实的思考断点，不只写“粗心”" /></label>
           <label className="md:col-span-2"><span className="atlas-label">复盘总结</span><textarea name="reflection" className="min-h-28 w-full resize-y rounded-xl border border-slate-200 p-4 text-sm leading-6 outline-none focus:border-[var(--atlas-blue)] focus:ring-2 focus:ring-blue-100" defaultValue={initial?.reflection || ''} /></label>
           <label className="md:col-span-2"><span className="atlas-label">一句话提醒</span><input name="reminder" className="atlas-input" defaultValue={initial?.reminder || ''} placeholder="下次看到这类题时先想到什么" /></label>
-          <label className="md:col-span-2"><span className="atlas-label">标签（逗号分隔）</span><input name="tags" className="atlas-input" defaultValue={initial?.tags.join('，')} placeholder="极限，重点，二刷" /></label>
+          <label className="md:col-span-2"><span className="atlas-label">标签（逗号分隔）</span><input name="tags" className="atlas-input" defaultValue={initial?.tags.join('，')} placeholder={subjectSlug === 'mathematics' ? '极限，重点，二刷' : '链表，算法设计，二刷'} /></label>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { getCurrentSubject } from '@/lib/current-subject';
 import Link from 'next/link';
 import { ArrowRight, BookOpen, FileText, Lightbulb, Sigma } from 'lucide-react';
 import { ImportTypeNav } from '@/components/mistake-atlas/import-type-nav';
@@ -11,10 +12,11 @@ const destinations = [
   { label: '公式手册', note: '归入对应章节文档', href: '/memory', icon: Lightbulb },
 ];
 
-export default function LearningImportPage() {
+export default async function LearningImportPage() {
+  const subject = await getCurrentSubject();
   return <div className="mx-auto max-w-[1380px]">
     <PageHeader
-      eyebrow="Mathematics · Learning material import"
+      eyebrow={subject.label}
       title="资料导入"
       description="把教材照片交给 AI 生成结构化 Markdown；上传一次，教材、章节、知识点和公式内容会自动归入对应位置。"
       action={<Link href="/questions/import" className="atlas-button-secondary">需要导入错题<ArrowRight className="size-4" /></Link>}
@@ -35,11 +37,11 @@ export default function LearningImportPage() {
         </ol>
         <div className="border-t border-slate-100 bg-slate-50/60 p-4">
           <div className="mb-3 flex items-center justify-between gap-3"><span className="text-xs font-semibold text-slate-700">自动归档到</span><span className="text-[11px] text-slate-400">同名内容自动复用</span></div>
-          <div className="grid grid-cols-2 gap-2">{destinations.map((item) => { const Icon = item.icon; return <Link key={item.label} href={item.href} title={item.note} className="group flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-2.5 text-xs font-medium text-slate-600 transition hover:border-blue-200 hover:text-blue-700"><Icon className="size-4 text-blue-500" />{item.label}</Link>; })}</div>
+          <div className="grid grid-cols-2 gap-2">{destinations.map((item) => { const Icon = item.icon; return <Link key={item.label} href={item.href} title={item.note} className="group flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-2.5 text-xs font-medium text-slate-600 transition hover:border-blue-200 hover:text-blue-700"><Icon className="size-4 text-blue-500" />{item.href === '/memory' ? subject.handbook : item.label}</Link>; })}</div>
           <p className="mt-3 text-[11px] leading-5 text-slate-500">不用预建目录，系统会按书名和完整章节路径自动创建。</p>
         </div>
       </aside>
-      <div className="min-w-0"><StructuredImportPanel compact /></div>
+      <div className="min-w-0"><StructuredImportPanel key={subject.slug} compact subjectSlug={subject.slug} /></div>
     </div>
   </div>;
 }
