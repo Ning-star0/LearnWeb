@@ -23,7 +23,9 @@ function NewMemoryForm({ subject }: { subject: Awaited<ReturnType<typeof getCurr
       <label className="text-xs font-semibold text-slate-600">所属章节<input name="chapter" required placeholder={subject.slug === 'mathematics' ? '例如：第1章 函数与极限' : '例如：第2章 线性表'} className="atlas-input mt-1.5" /></label>
       <label className="text-xs font-semibold text-slate-600 sm:col-span-2">出处 / 分类路径<input name="category" required placeholder={`例如：${subject.categoryExample}`} className="atlas-input mt-1.5" /></label>
       <label className="text-xs font-semibold text-slate-600">内容类型<select name="kind" defaultValue={subject.slug === 'mathematics' ? MemoryCardKind.FORMULA : MemoryCardKind.MEMORY} className="atlas-input mt-1.5"><option value="FORMULA">公式</option><option value="TECHNIQUE">解题技巧</option><option value="MEMORY">需要记忆</option></select></label>
-      <label className="text-xs font-semibold text-slate-600">章内顺序<input name="sortOrder" type="number" defaultValue={0} className="atlas-input mt-1.5" /></label>
+      <label className="text-xs font-semibold text-slate-600">同类公式顺序<input name="sortOrder" type="number" defaultValue={0} className="atlas-input mt-1.5" /></label>
+      <label className="text-xs font-semibold text-slate-600">书上页码（可选）<input name="sourcePage" type="number" min="1" max="99999" placeholder="例如：156" className="atlas-input mt-1.5" /></label>
+      <label className="text-xs font-semibold text-slate-600">页内顺序<input name="pageOrder" type="number" min="0" max="9999" defaultValue={0} className="atlas-input mt-1.5" /></label>
       <input name="chapterOrder" type="hidden" defaultValue={0} />
     </div>
     <label className="block text-xs font-semibold text-slate-600">小字提示（可选）<input name="summary" placeholder="仅在需要说明条件或易错点时填写" className="atlas-input mt-1.5" /></label>
@@ -58,24 +60,26 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
   const providerPromise = getAiProviderConfig();
   const cardMetadata = await prisma.memoryCard.findMany({
     where,
-    select: { id: true, code: true, title: true, category: true, chapter: true, chapterOrder: true, sortOrder: true },
+    select: { id: true, code: true, title: true, category: true, chapter: true, chapterOrder: true, sortOrder: true, sourcePage: true, pageOrder: true },
     orderBy: [{ chapterOrder: 'asc' }, { sortOrder: 'asc' }, { code: 'asc' }],
   });
   const chapters = groupMemoryCards(cardMetadata);
   const requestedChapter = Number.parseInt(params.chapter || '1', 10) || 1;
   const chapterIndex = Math.min(Math.max(requestedChapter - 1, 0), Math.max(chapters.length - 1, 0));
   const activeChapter = chapters[chapterIndex];
+  const chapterSections = groupMemorySections(activeChapter?.cards || []);
+  const orderedMetadata = chapterSections.flatMap((section) => section.cards);
   const visibleLimit = Math.min(Math.max(MEMORY_BATCH_SIZE, activeChapter?.cards.length || 0), Math.max(MEMORY_BATCH_SIZE, Number.parseInt(params.limit || '', 10) || MEMORY_BATCH_SIZE));
   const editing = params.edit === 'chapter';
-  const visibleMetadata = activeChapter?.cards.slice(0, visibleLimit) || [];
-  const requestedMetadata = editing ? activeChapter?.cards || [] : visibleMetadata;
+  const visibleMetadata = orderedMetadata.slice(0, visibleLimit);
+  const requestedMetadata = editing ? orderedMetadata : visibleMetadata;
   const cardsPromise = requestedMetadata.length
     ? prisma.memoryCard.findMany({ where: { id: { in: requestedMetadata.map((card) => card.id) }, subject: { slug: await getCurrentSubjectSlug() } } })
     : Promise.resolve([]);
   const [provider, fetchedCards] = await Promise.all([providerPromise, cardsPromise]);
   const cardById = new Map(fetchedCards.map((card) => [card.id, card]));
-  const visibleCards = visibleMetadata.map((card) => cardById.get(card.id)).filter((card): card is NonNullable<typeof card> => Boolean(card));
-  const editorCards = editing ? (activeChapter?.cards || []).map((card) => cardById.get(card.id)).filter((card): card is NonNullable<typeof card> => Boolean(card)) : [];
+  const visibleIds = new Set(visibleMetadata.map((card) => card.id));
+  const editorCards = editing ? orderedMetadata.map((card) => cardById.get(card.id)).filter((card): card is NonNullable<typeof card> => Boolean(card)) : [];
 
   function memoryUrl({ chapter = chapterIndex + 1, limit = visibleLimit, edit }: { chapter?: number; limit?: number; edit?: boolean } = {}) {
     const next = new URLSearchParams();
@@ -94,9 +98,13 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
     <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div className="flex items-center gap-2"><h1 className="font-serif text-2xl font-semibold tracking-tight text-[var(--atlas-blue)]">{subject.handbook}</h1>{params.updated === '1' ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">章节已保存</span> : null}</div>
-        <p className="mt-0.5 text-xs text-slate-400">{chapters.length} 章 · {cardMetadata.length} 条 · 每次只渲染当前章节的部分内容</p>
+        <p className="mt-0.5 text-xs text-slate-400">{chapters.length} 章 · {cardMetadata.length} 条 · 按章节与知识点归类，页码确定教材位置</p>
       </div>
-      <Link href="/learning-import" className="atlas-button-secondary h-9"><FileUp className="size-4" />导入内容</Link>
+      <div className="flex flex-wrap gap-2">
+        {activeChapter ? <Link href={`/memory/print?chapter=${encodeURIComponent(activeChapter.key)}&subject=${subject.slug}`} className="atlas-button-secondary h-9">本章打印 / Word</Link> : null}
+        {chapters.length ? <Link href={`/memory/print?subject=${subject.slug}`} className="atlas-button-secondary h-9">整本导出</Link> : null}
+        <Link href="/learning-import" className="atlas-button-secondary h-9"><FileUp className="size-4" />导入内容</Link>
+      </div>
     </header>
 
     <details className="group atlas-card mb-4 overflow-hidden">
@@ -129,11 +137,11 @@ export default async function MemoryPage({ searchParams }: { searchParams: Promi
         {!editing ? <Link href={`${memoryUrl({ edit: true })}#${chapterAnchor}`} className="atlas-button-secondary h-9 shrink-0"><Pencil className="size-3.5" />编辑章节</Link> : null}
       </header>
 
-      {editing ? <MemoryChapterEditor chapter={activeChapter.title} chapterOrder={activeChapter.chapterOrder || (chapterIndex + 1) * 10} cards={editorCards.map((card) => ({ id: card.id, title: card.title, contentMarkdown: card.contentMarkdown }))} returnTo={returnTo} /> : null}
+      {editing ? <MemoryChapterEditor chapter={activeChapter.title} chapterOrder={activeChapter.chapterOrder} cards={editorCards.map((card) => ({ id: card.id, title: card.title, contentMarkdown: card.contentMarkdown, sourcePage: card.sourcePage, pageOrder: card.pageOrder }))} returnTo={returnTo} /> : null}
 
-      <div className="px-6 py-6 sm:px-10 sm:py-8">{groupMemorySections(visibleCards).map((section, sectionIndex) => <section key={section.key} className="atlas-memory-section">
+      <div className="px-6 py-6 sm:px-10 sm:py-8">{chapterSections.filter((section) => section.cards.some((card) => visibleIds.has(card.id))).map((section, sectionIndex) => <section key={section.key} className="atlas-memory-section">
         <h3 className="mb-5 flex items-baseline gap-2 font-serif text-xl font-semibold tracking-tight text-[var(--atlas-blue)]"><span className="font-sans text-xs font-semibold tabular-nums text-blue-500">{String(sectionIndex + 1).padStart(2, '0')}</span>{section.title}</h3>
-        <div className="atlas-memory-flow">{section.cards.map((card) => <article id={`memory-${card.id}`} key={card.id} className="atlas-memory-entry scroll-mt-20">
+        <div className="atlas-memory-flow">{section.cards.filter((card) => visibleIds.has(card.id)).map((metadata) => cardById.get(metadata.id)!).map((card) => <article id={`memory-${card.id}`} key={card.id} className="atlas-memory-entry scroll-mt-20">
           <h4 className="mb-2 font-serif text-base font-semibold text-blue-700">{card.title}</h4>
           <div className="atlas-memory-study atlas-memory-document overflow-x-auto"><MarkdownContent>{cleanMemoryMarkdown(card.contentMarkdown)}</MarkdownContent></div>
         </article>)}</div>

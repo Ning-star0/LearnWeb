@@ -34,6 +34,19 @@ test('解析公式卡片并映射中文内容类型', () => {
   assert.match(card.contentMarkdown, /\\dfrac/);
 });
 
+test('公式导入保留教材位置，兼容未标页码并拒绝非法页码', () => {
+  const input = memory.replace('sort_order: 1', 'sort_order: 1\nsource_page: 156\npage_order: 2');
+  const result = parseStructuredMarkdownBatch(input);
+  assert.equal(result.errors.length, 0);
+  const card = result.records[0];
+  assert.equal(card.recordType, 'memory_card');
+  if (card.recordType !== 'memory_card') return;
+  assert.equal(card.sourcePage, 156);
+  assert.equal(card.pageOrder, 2);
+  assert.equal(parseStructuredMarkdownBatch(input.replace('source_page: 156', 'source_page: null')).errors.length, 0);
+  assert.equal(parseStructuredMarkdownBatch(input.replace('source_page: 156', 'source_page: -1')).errors.length, 1);
+});
+
 test('一段 Markdown 可同时建立教材目录和知识点', () => {
   const taxonomy = `---
 schema_version: "1.0"

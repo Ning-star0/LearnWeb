@@ -70,6 +70,8 @@ category: "张宇基础30讲·高等数学分册 / 第9讲 / 不定积分的积�
 kind: "技巧"
 summary: "一句话说明使用条件、识别方法或记忆重点，不超过 200 字"
 tags: ["不定积分", "凑微分", "换元"]
+source_page: null
+page_order: 0
 pinned: false
 show_on_home: true
 sort_order: 0
@@ -84,8 +86,9 @@ sort_order: 0
 - chapter_path 只包含照片或目录页上明确出现的教材层级。像“凑微分法”“等价无穷小”“左右极限”这类具体概念、方法或技巧，如果不是教材目录中明确印出的节标题，应只写成 knowledge_point，不得再放进 chapter_path。
 - knowledge_point 的 name 不得与 chapter_path 最后一项重复；如果两者相同，说明你误把知识点当成了目录，请从 chapter_path 中删掉最后一项。
 - 重复出现的同一公式只保留一张卡片；不同适用条件必须分别写清楚。
+- source_page 填写照片中明确可见的书本页码，看不到就填 null，禁止猜测；page_order 填该页中公式从上到下的顺序（1、2、3…）。乱序提交也按这个教材位置归位。
 - 正文按连续文档排版，禁止在内容结尾或公式之间添加 ---、***、___ 等 Markdown 横线。
-- category 直接用“书名 / 完整章节路径”拼接，它只是卡片上的来源文字。
+- category 用“书名 / 完整章节路径 / 知识点分组”拼接；同类公式沿用相同分组名称，网站据此连续编排。
 - 如果照片跨越多个章节，分别输出对应的 chapter、knowledge_point 和 memory_card。
 - 我如果一次提供多张连续照片，要合并理解后输出同一个 Markdown 文件。
 

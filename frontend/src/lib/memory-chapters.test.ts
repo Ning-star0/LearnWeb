@@ -2,6 +2,35 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { groupMemoryCards, groupMemorySections, inferMemoryChapter } from './memory-chapters.ts';
 
+test('乱序提交与后补公式按页码归位，并保持相同知识点连续', () => {
+  const base = { chapter: '第9章 积分', chapterOrder: 0, sortOrder: 0 };
+  const cards = [
+    { ...base, id: 'a', code: 'FM-1', title: '指数函数基本积分', category: '高数 / 第9章 / 基本积分', sourcePage: 102, pageOrder: 2 },
+    { ...base, id: 'b', code: 'FM-2', title: '换元法', category: '高数 / 第9章 / 凑微分', sourcePage: 109 },
+    { ...base, id: 'c', code: 'FM-3', title: '幂函数基本积分', category: '高数 / 第9章 / 基本积分', sourcePage: 101 },
+    { ...base, id: 'd', code: 'FM-4', title: '对数基本积分', category: '高数 / 第9章 / 基本积分', sourcePage: 102, pageOrder: 1 },
+  ];
+  const ids = (input: typeof cards) => groupMemorySections(input).flatMap((section) => section.cards.map((card) => card.id));
+  assert.deepEqual(ids(cards), ['c', 'd', 'a', 'b']);
+  assert.deepEqual(ids([...cards].reverse()), ids(cards));
+  assert.deepEqual(ids([cards[1], cards[2], cards[0], cards[3]]), ids(cards));
+});
+
+test('无页码基本积分不按提交编号排序；不定积分不会误入定积分', () => {
+  const base = { chapter: null, chapterOrder: 0, sortOrder: 0, category: '高数 / 第9章 积分' };
+  const cards = ['指数函数基本积分', '幂函数基本积分', '对数基本积分', '不定积分的性质'].map((title, index) => ({ ...base, id: `${index}`, code: `FM-${index}`, title }));
+  const sections = groupMemorySections(cards);
+  assert.deepEqual(sections[0].cards.map((card) => card.title), ['幂函数基本积分', '对数基本积分', '指数函数基本积分']);
+  assert.equal(sections[1].title, '不定积分方法');
+});
+
+test('有页码优先，无页码兼容旧数据；不修改输入数组', () => {
+  const base = { chapter: null, chapterOrder: 0, sortOrder: 0, category: '高数 / 第1章' };
+  const cards = [{ ...base, id: 'old', code: 'FM-1' }, { ...base, id: 'new', code: 'FM-2', sourcePage: 12 }];
+  assert.deepEqual(groupMemoryCards(cards)[0].cards.map((card) => card.id), ['new', 'old']);
+  assert.equal(cards[0].id, 'old');
+});
+
 test('从教材分类路径中识别章或讲', () => {
   assert.deepEqual(inferMemoryChapter('高等数学 / 第一章 函数与极限 / 等价无穷小'), {
     title: '第一章 函数与极限',

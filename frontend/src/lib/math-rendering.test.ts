@@ -3,7 +3,7 @@ import test from 'node:test';
 import { normalizeMarkdownFormatting, printMathMarkdown } from './math-rendering';
 
 test('块公式中的普通分式提升为印刷式大分式', () => {
-  assert.equal(printMathMarkdown('$$x=\\frac{1}{2}$$'), '$$x=\\dfrac{1}{2}$$');
+  assert.equal(printMathMarkdown('$$x=\\frac{1}{2}$$'), '\n\n$$\nx=\\dfrac{1}{2}\n$$\n\n');
 });
 
 test('行内公式保持紧凑且不被改写', () => {
@@ -11,7 +11,7 @@ test('行内公式保持紧凑且不被改写', () => {
 });
 
 test('已经使用大分式时不会重复改写', () => {
-  assert.equal(printMathMarkdown('$$\\dfrac{a}{b}$$'), '$$\\dfrac{a}{b}$$');
+  assert.equal(printMathMarkdown('$$\\dfrac{a}{b}$$'), '\n\n$$\n\\dfrac{a}{b}\n$$\n\n');
 });
 
 test('兼容结束标记前带空格的旧加粗格式', () => {

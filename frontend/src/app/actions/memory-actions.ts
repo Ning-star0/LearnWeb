@@ -10,6 +10,7 @@ import { groupMemoryCards, inferMemoryChapter, memoryChapterFor } from '@/lib/me
 import { cleanMemoryMarkdown } from '@/lib/memory-markdown';
 import { memoryDateKey, nextMemoryReviewAt } from '@/lib/memory-schedule';
 import { prisma } from '@/lib/prisma';
+import { memoryPositionFromForm } from '@/lib/memory-position';
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) || '').trim();
@@ -35,6 +36,7 @@ function parseData(formData: FormData) {
     throw new Error('标题、分类和正文不能为空。');
   }
   return {
+    ...memoryPositionFromForm(formData),
     title,
     category,
     chapter,
@@ -200,7 +202,7 @@ export async function updateMemoryChapterDocumentAction(formData: FormData) {
   await prisma.$transaction([
     ...updates.map((item) => prisma.memoryCard.update({
       where: { id: item.id },
-      data: { title: item.title, contentMarkdown: item.contentMarkdown, chapter, chapterOrder },
+      data: { title: item.title, contentMarkdown: item.contentMarkdown, chapter, chapterOrder, ...memoryPositionFromForm(formData, `-${item.id}`) },
     })),
     prisma.auditLog.create({
       data: {

@@ -153,6 +153,8 @@ export async function importStructuredMarkdownAction(
             pinned: record.pinned,
             showOnHome: record.showOnHome,
             sortOrder: record.sortOrder,
+            sourcePage: record.sourcePage,
+            pageOrder: record.pageOrder,
           };
           if (existing) {
             await tx.memoryCard.update({ where: { id: existing.id }, data });

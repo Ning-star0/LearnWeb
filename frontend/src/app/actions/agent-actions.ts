@@ -137,6 +137,8 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
       kind: z.enum(['FORMULA', 'TECHNIQUE', 'MEMORY']).default('FORMULA'),
       sortOrder: z.number().int().min(-9999).max(9999).default(0),
       insertAfterCode: z.string().max(30).nullable().optional(),
+      sourcePage: z.number().int().min(1).max(99999).nullable().optional(),
+      pageOrder: z.number().int().min(0).max(9999).default(0),
     }).parse(proposal.payload);
     const subject = await prisma.subject.findUniqueOrThrow({ where: { slug: parsed.subjectSlug, enabled: true } });
     const chapter = parsed.chapter || inferMemoryChapter(parsed.category).title;
@@ -160,6 +162,8 @@ export async function decideAgentProposalAction(proposalId: string, decision: 'a
       summary: parsed.summary,
       tags: parsed.tags,
       kind: parsed.kind,
+      sourcePage: parsed.sourcePage,
+      pageOrder: parsed.pageOrder,
     };
     await prisma.$transaction([
       ...siblings.map((item, index) => prisma.memoryCard.update({

@@ -11,6 +11,8 @@ const common = {
 const memoryCardSchema = z.object({
   ...common,
   record_type: z.literal('memory_card'),
+  source_page: z.coerce.number().int().min(1).max(99999).nullable().optional(),
+  page_order: z.coerce.number().int().min(0).max(9999).optional(),
   title: z.string().trim().min(1).max(160).optional(),
   category: z.string().trim().min(1).max(240).optional(),
   name: z.string().trim().min(1).max(160).optional(),
@@ -83,7 +85,7 @@ export type StructuredImportRecord = { subjectSlug: StudySubjectSlug } & (
   | {
     recordType: 'memory_card'; title: string; category: string; kind: MemoryCardKind;
     summary: string | null; tags: string[]; pinned: boolean; showOnHome: boolean;
-    sortOrder: number; contentMarkdown: string;
+    sortOrder: number; contentMarkdown: string; sourcePage?: number | null; pageOrder?: number;
   }
   | { recordType: 'textbook'; name: string; description: string | null; sortOrder: number }
   | { recordType: 'chapter'; book: string; chapterPath: string[]; sortOrder: number }
@@ -163,6 +165,8 @@ function mapRecord(data: ParsedYamlRecord, markdown: string): StructuredImportRe
       pinned: data.pinned,
       showOnHome: data.show_on_home,
       sortOrder: data.sort_order,
+      sourcePage: data.source_page,
+      pageOrder: data.page_order,
       contentMarkdown,
     };
   }

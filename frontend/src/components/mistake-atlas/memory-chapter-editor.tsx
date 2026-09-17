@@ -11,6 +11,8 @@ type ChapterEntry = {
   id: string;
   title: string;
   contentMarkdown: string;
+  sourcePage?: number | null;
+  pageOrder?: number;
 };
 
 function toChapterMarkdown(entries: ChapterEntry[]) {
@@ -67,7 +69,7 @@ export function MemoryChapterEditor({ chapter, chapterOrder, cards, returnTo }: 
       setConversionError('Markdown 分段结构有变化，暂时无法切回公式编辑；可保留当前内容并直接保存 Markdown。');
       return;
     }
-    setEntries(parsed);
+    setEntries(parsed.map((entry) => ({ ...entries.find((current) => current.id === entry.id), ...entry })));
     setSelectedIndex((index) => Math.min(index, parsed.length - 1));
     setConversionError('');
     setMode('visual');
@@ -82,6 +84,10 @@ export function MemoryChapterEditor({ chapter, chapterOrder, cards, returnTo }: 
       <input type="hidden" name="mode" value={mode} />
       <input type="hidden" name="cardIds" value={cardIds} />
       <input type="hidden" name="returnTo" value={returnTo} />
+      {entries.map((entry) => <span key={entry.id} className="hidden">
+        <input name={`sourcePage-${entry.id}`} value={entry.sourcePage ?? ''} readOnly />
+        <input name={`pageOrder-${entry.id}`} value={entry.pageOrder ?? 0} readOnly />
+      </span>)}
       {mode === 'visual' ? entries.map((entry) => <span key={entry.id} className="hidden">
         <input name={`title-${entry.id}`} value={entry.title} readOnly />
         <textarea name={`content-${entry.id}`} value={entry.contentMarkdown} readOnly />
@@ -106,6 +112,10 @@ export function MemoryChapterEditor({ chapter, chapterOrder, cards, returnTo }: 
           </div>
         </aside>
         <div className="min-w-0 space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs font-semibold text-slate-600">书上页码（可选）<input type="number" min="1" max="99999" value={selected.sourcePage ?? ''} onChange={(event) => updateSelected({ sourcePage: event.target.value ? Number(event.target.value) : null })} className="atlas-input mt-1.5" /></label>
+            <label className="text-xs font-semibold text-slate-600">页内顺序<input type="number" min="0" max="9999" value={selected.pageOrder ?? 0} onChange={(event) => updateSelected({ pageOrder: Number(event.target.value) })} className="atlas-input mt-1.5" /></label>
+          </div>
           <label className="block text-xs font-semibold text-slate-600">段落标题<input value={selected.title} onChange={(event) => updateSelected({ title: event.target.value })} className="atlas-input mt-1.5 bg-white" /></label>
           <label className="block text-xs font-semibold text-slate-600">公式与正文<textarea value={selected.contentMarkdown} onChange={(event) => updateSelected({ contentMarkdown: event.target.value })} className="mt-1.5 min-h-56 w-full rounded-xl border border-slate-200 bg-white p-4 font-mono text-sm leading-7 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-100" /></label>
           <div className="rounded-xl border border-blue-100 bg-white p-4">

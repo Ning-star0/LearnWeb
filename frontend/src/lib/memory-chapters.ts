@@ -7,6 +7,8 @@ export type MemoryChapterCard = {
   chapter: string | null;
   chapterOrder: number;
   sortOrder: number;
+  sourcePage?: number | null;
+  pageOrder?: number;
 };
 
 export type MemorySectionCard = MemoryChapterCard & {
@@ -62,8 +64,22 @@ function detectedChapterOrder(title: string) {
   return match ? chineseNumber(match[1]) * 10 : Number.MAX_SAFE_INTEGER;
 }
 
-export function compareMemoryCards<T extends Pick<MemoryChapterCard, 'sortOrder' | 'code'>>(left: T, right: T) {
-  return left.sortOrder - right.sortOrder || left.code.localeCompare(right.code, 'zh-CN');
+const naturalOrder = new Intl.Collator('zh-CN', { numeric: true });
+
+export function compareMemoryCards<T extends Pick<MemoryChapterCard, 'sortOrder' | 'code' | 'sourcePage' | 'pageOrder'> & { title?: string }>(left: T, right: T) {
+  return (left.sourcePage ?? Infinity) - (right.sourcePage ?? Infinity)
+    || (left.pageOrder || 0) - (right.pageOrder || 0)
+    || left.sortOrder - right.sortOrder
+    || basicIntegralOrder(left.title || '') - basicIntegralOrder(right.title || '')
+    || naturalOrder.compare(left.title || '', right.title || '')
+    || naturalOrder.compare(left.code, right.code);
+}
+
+// Only recognize explicit integral titles; unrelated subjects keep their own order.
+function basicIntegralOrder(title: string) {
+  const patterns = [/幂函数.*积分/, /对数.*积分/, /指数.*积分/, /正弦.*基本积分|余弦.*基本积分|三角函数.*基本积分/, /反三角.*积分/];
+  const index = patterns.findIndex((pattern) => pattern.test(title));
+  return index < 0 ? 100 : index;
 }
 
 export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
@@ -80,7 +96,7 @@ export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
     if (existing) {
       existing.cards.push(card);
       if (chapter.title.length > existing.title.length) existing.title = chapter.title;
-      if (!existing.chapterOrder && card.chapterOrder) existing.chapterOrder = card.chapterOrder;
+      if (card.chapterOrder) existing.chapterOrder = existing.chapterOrder ? Math.min(existing.chapterOrder, card.chapterOrder) : card.chapterOrder;
     } else {
       byChapter.set(chapter.key, { ...chapter, chapterOrder: card.chapterOrder, cards: [card] });
     }
@@ -94,7 +110,7 @@ export function groupMemoryCards<T extends MemoryChapterCard>(cards: T[]) {
     });
 }
 
-function memorySectionTitle(card: MemorySectionCard) {
+export function memorySectionTitle(card: MemorySectionCard) {
   const parts = splitCategory(card.category);
   const chapterIndex = parts.findIndex((part) => chapterPattern.test(part));
   const categoryTitle = chapterIndex >= 0 ? parts.at(-1) || '' : '';
@@ -104,9 +120,11 @@ function memorySectionTitle(card: MemorySectionCard) {
   if (categoryTitle.includes('凑微分')) return '凑微分与换元';
   if (categoryTitle.includes('奇偶性')) return '函数奇偶性与积分性质';
   if (categoryTitle.includes('周期函数') || categoryTitle.includes('周期性')) return '周期函数与积分性质';
-  if (/华里士/.test(card.title)) return '华里士公式';
-  if (/定积分/.test(card.title)) return '定积分常用结论';
   if (hasSectionAfterChapter) return categoryTitle;
+  if (/基本积分/.test(card.title)) return '基本积分公式';
+  if (/华里士/.test(card.title)) return '华里士公式';
+  if (/不定积分/.test(card.title)) return '不定积分方法';
+  if (/定积分/.test(card.title)) return '定积分常用结论';
   return '本章公式与结论';
 }
 
@@ -119,5 +137,13 @@ export function groupMemorySections<T extends MemorySectionCard>(cards: T[]) {
     if (existing) existing.cards.push(card);
     else sections.push({ key, title, cards: [card] });
   }
-  return sections;
+  const ranks = ['基本积分公式', '不定积分方法', '凑微分与换元', '分部积分', '定积分常用结论', '华里士公式', '函数奇偶性与积分性质', '周期函数与积分性质'];
+  const rank = (title: string) => { const index = ranks.indexOf(title); return index < 0 ? 100 : index; };
+  return sections.map((section) => ({ ...section, cards: section.cards.sort(compareMemoryCards) })).sort((left, right) => {
+    const firstLeft = left.cards[0];
+    const firstRight = right.cards[0];
+    return (firstLeft.sourcePage ?? Infinity) - (firstRight.sourcePage ?? Infinity)
+      || rank(left.title) - rank(right.title)
+      || naturalOrder.compare(left.title, right.title);
+  });
 }

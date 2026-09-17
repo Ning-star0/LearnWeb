@@ -156,6 +156,8 @@ model MemoryCard {
   category        String
   chapter         String?
   chapterOrder    Int            @default(0)
+  sourcePage      Int?
+  pageOrder       Int            @default(0)
   contentMarkdown String
   summary         String?
   tags            String[]

@@ -559,12 +559,14 @@ async function confirmJsonImportJob(jobId: string, strategy: ImportConflictStrat
       if (existing && strategy === ImportConflictStrategy.SKIP) { skippedCount += 1; continue; }
       const cardData = {
         subjectId, kind: item.kind, title: item.title, category: item.category,
+        chapter: item.chapter, chapterOrder: item.chapterOrder, sourcePage: item.sourcePage, pageOrder: item.pageOrder,
         contentMarkdown: item.contentMarkdown, summary: item.summary, tags: item.tags,
         pinned: item.pinned, showOnHome: item.showOnHome, sortOrder: item.sortOrder,
       };
       if (existing && strategy === ImportConflictStrategy.UPDATE_BASIC) {
         updatedMemoryCards.push({ id: existing.id, data: {
           subjectId: existing.subjectId, kind: existing.kind, title: existing.title, category: existing.category,
+          chapter: existing.chapter, chapterOrder: existing.chapterOrder, sourcePage: existing.sourcePage, pageOrder: existing.pageOrder,
           contentMarkdown: existing.contentMarkdown, summary: existing.summary, tags: existing.tags,
           pinned: existing.pinned, showOnHome: existing.showOnHome, sortOrder: existing.sortOrder,
         } });

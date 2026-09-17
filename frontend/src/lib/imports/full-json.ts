@@ -56,6 +56,8 @@ const questionSchema = z.object({
 }).passthrough();
 
 const memoryCardSchema = z.object({
+  chapter: z.string().max(120).nullable().optional(), chapterOrder: z.number().int().min(-9999).max(9999).optional(),
+  sourcePage: z.number().int().min(1).max(99999).nullable().optional(), pageOrder: z.number().int().min(0).max(9999).optional(),
   id, subjectId: id, kind: z.enum(['FORMULA', 'TECHNIQUE', 'MEMORY']),
   title: z.string().min(1).max(160), category: z.string().min(1).max(80),
   contentMarkdown: z.string().min(1).max(100_000), summary: z.string().max(300).nullable(),
