@@ -1,11 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { MarkdownContent } from './markdown-content';
 import { createMemoryDocx } from '@/lib/memory-docx';
 
 export type PrintChapter = { key: string; title: string; sections: { key: string; title: string; cards: { id: string; title: string; contentMarkdown: string }[] }[] };
+
+const PRINT_SETTINGS_KEY = 'memory-print-settings';
+const DEFAULT_FONT_SIZE = 100;
+const DEFAULT_SPACING = 70;
+
+function boundedSetting(value: unknown, min: number, max: number, fallback: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value / 5) * 5)) : fallback;
+}
 
 export function MemoryPrintDocument({ chapters, title }: { chapters: PrintChapter[]; title: string }) {
   const source = useRef<HTMLDivElement>(null);
@@ -13,9 +21,34 @@ export function MemoryPrintDocument({ chapters, title }: { chapters: PrintChapte
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [progress, setProgress] = useState('');
+  const [fontSize, setFontSize] = useState(DEFAULT_FONT_SIZE);
+  const [spacing, setSpacing] = useState(DEFAULT_SPACING);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const printStyle = {
+    '--memory-print-font-scale': fontSize / 100,
+    '--memory-print-spacing-scale': spacing / 100,
+  } as CSSProperties;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PRINT_SETTINGS_KEY) || '{}') as { fontSize?: number; spacing?: number };
+        setFontSize(boundedSetting(saved.fontSize, 80, 130, DEFAULT_FONT_SIZE));
+        setSpacing(boundedSetting(saved.spacing, 50, 110, DEFAULT_SPACING));
+      } catch { /* Ignore unavailable or invalid browser storage. */ }
+      setSettingsLoaded(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    try { localStorage.setItem(PRINT_SETTINGS_KEY, JSON.stringify({ fontSize, spacing })); } catch { /* Printing remains available. */ }
+  }, [fontSize, spacing, settingsLoaded]);
 
   useEffect(() => {
     let cancelled = false;
+    if (!settingsLoaded) return;
     async function paginate() {
       await document.fonts.ready;
       if (!source.current || !output.current || cancelled) return;
@@ -95,7 +128,7 @@ export function MemoryPrintDocument({ chapters, title }: { chapters: PrintChapte
     }
     void paginate().catch((reason) => { if (!cancelled) setError(reason instanceof Error ? reason.message : '排版失败，请重试。'); });
     return () => { cancelled = true; };
-  }, [chapters]);
+  }, [chapters, fontSize, spacing, settingsLoaded]);
 
   async function exportWord() {
     setError('');
@@ -121,13 +154,18 @@ export function MemoryPrintDocument({ chapters, title }: { chapters: PrintChapte
     finally { setProgress(''); }
   }
 
-  return <div className="memory-print-view">
+  return <div className="memory-print-view" style={printStyle}>
     <header className="memory-print-toolbar">
       <div><h1>{title}</h1><p>A4 打印预览 · Word 保留本预览的排版，正文和公式以高清整页图片保存。</p><p>包含所选章节的全部内容，不受搜索、筛选和滚动加载影响。打印请选择 A4、100% 比例，并关闭浏览器页眉页脚。</p></div>
       <div className="flex flex-wrap gap-2">
         <Link href="/memory" className="atlas-button-secondary">返回手册</Link>
         <button disabled={!ready || !!progress} onClick={() => window.print()} className="atlas-button-secondary">打印 / 保存 PDF</button>
         <button disabled={!ready || !!progress} onClick={exportWord} className="atlas-button-primary">{progress || '导出 Word'}</button>
+      </div>
+      <div className="memory-print-controls">
+        <label>整体字号 <strong>{fontSize}%</strong><input aria-label="整体字号" type="range" min="80" max="130" step="5" value={fontSize} disabled={!!progress} onChange={(event) => { setReady(false); setError(''); setFontSize(Number(event.target.value)); }} /></label>
+        <label>内容间距 <strong>{spacing}%</strong><input aria-label="内容间距" type="range" min="50" max="110" step="5" value={spacing} disabled={!!progress} onChange={(event) => { setReady(false); setError(''); setSpacing(Number(event.target.value)); }} /></label>
+        <button type="button" className="atlas-button-secondary h-8" disabled={!!progress || (fontSize === DEFAULT_FONT_SIZE && spacing === DEFAULT_SPACING)} onClick={() => { setReady(false); setError(''); setFontSize(DEFAULT_FONT_SIZE); setSpacing(DEFAULT_SPACING); }}>恢复默认</button>
       </div>
       {!ready && !error ? <p role="status">正在加载字体并分页…</p> : null}
       {error ? <p role="alert" className="text-red-700">{error}</p> : null}

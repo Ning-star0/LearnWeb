@@ -237,7 +237,31 @@ button, a { -webkit-tap-highlight-color: transparent; }
   line-height: 1.45;
 }
 
+.memory-print-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; margin-top: 16px; padding: 12px 14px; border: 1px solid #dbe8ff; border-radius: 10px; background: #f8fbff; }
+.memory-print-controls label { display: grid; grid-template-columns: auto auto; gap: 2px 8px; align-items: center; color: #334155; font-size: 12px; }
+.memory-print-controls strong { justify-self: end; color: #2458d3; font-variant-numeric: tabular-nums; }
+.memory-print-controls input { grid-column: 1 / -1; width: 160px; accent-color: #2458d3; cursor: pointer; }
+.memory-print-controls input:disabled { cursor: wait; }
+.memory-print-controls button:disabled { opacity: 0.5; }
+.memory-print-chapter { padding-bottom: calc(16px * var(--memory-print-spacing-scale)); margin-bottom: calc(22px * var(--memory-print-spacing-scale)); }
+.memory-print-chapter h2 { font-size: calc(24px * var(--memory-print-font-scale)); }
+.memory-print-section { font-size: calc(20px * var(--memory-print-font-scale)); margin: calc(22px * var(--memory-print-spacing-scale)) 0 calc(16px * var(--memory-print-spacing-scale)); }
+.memory-print-entry { font-size: calc(16px * var(--memory-print-font-scale)); margin: calc(18px * var(--memory-print-spacing-scale)) 0 calc(8px * var(--memory-print-spacing-scale)); }
+.memory-print-markdown-block { margin-bottom: calc(6px * var(--memory-print-spacing-scale)); }
+.memory-print-view .atlas-memory-document .atlas-markdown { font-size: calc(0.95rem * var(--memory-print-font-scale)); line-height: 1.52; }
+.memory-print-view .atlas-memory-document .atlas-markdown p,
+.memory-print-view .atlas-memory-document .atlas-markdown ul,
+.memory-print-view .atlas-memory-document .atlas-markdown ol,
+.memory-print-view .atlas-memory-document .atlas-markdown blockquote,
+.memory-print-view .atlas-memory-document .atlas-markdown pre,
+.memory-print-view .atlas-memory-document .atlas-markdown table { margin: calc(0.28em * var(--memory-print-spacing-scale)) 0; }
+.memory-print-view .atlas-memory-document .atlas-math-print .katex-display { margin: calc(0.38rem * var(--memory-print-spacing-scale)) 0; padding: calc(0.22rem * var(--memory-print-spacing-scale)) 0; }
+.memory-print-view .atlas-memory-document .atlas-math-print .katex-display > .katex { font-size: calc(18.56px * var(--memory-print-font-scale)); }
+
 @media (max-width: 640px) {
   .atlas-math-print .katex-display { margin: 1rem 0; padding: 1.1rem 1rem; }
   .atlas-memory-study .atlas-math-print .katex-display { margin: 0.6rem 0; padding: 0.75rem 0.8rem; }
+}
+@media (max-width: 640px) {
+  .memory-print-view .atlas-memory-document .atlas-math-print .katex-display { margin: calc(0.38rem * var(--memory-print-spacing-scale)) 0; padding: calc(0.22rem * var(--memory-print-spacing-scale)) 0; }
 }
