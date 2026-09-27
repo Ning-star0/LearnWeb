@@ -10,9 +10,11 @@ test('Word 打包保留每页原图，并使用 A4 尺寸和独立分页', () =>
   assert.deepEqual(files['word/media/page1.png'], pages[0]);
   assert.deepEqual(files['word/media/page2.png'], pages[1]);
   const document = strFromU8(files['word/document.xml']);
-  assert.equal((document.match(/<wp:anchor /g) || []).length, 2);
+  assert.equal((document.match(/<wp:inline /g) || []).length, 2);
+  assert.doesNotMatch(document, /<wp:anchor /);
   assert.equal((document.match(/<w:pageBreakBefore\/>/g) || []).length, 1);
   assert.match(document, /w:w="11906" w:h="16838"/);
+  assert.match(document, /w:top="0" w:right="0" w:bottom="0" w:left="0"/);
   assert.throws(() => createMemoryDocx([]));
 });
 
