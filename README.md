@@ -1,5 +1,7 @@
 # Mistake Atlas / 个人学习系统
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
+
 单用户、私有部署、PC 优先的个人学习档案。当前启用数学与 408 数据结构；408 的其余三科、英语和政治保留通用框架，可从侧栏切换学科。
 
 线上地址：<https://learn.aurorastar.cn>
@@ -82,3 +84,7 @@ npm run admin:reset-password -- baixing --generate
 ```
 
 环境文件和私有数据不得提交到 Git。旧 NestJS 后端保留在 `backend/` 作为历史代码，不接收线上流量。
+
+## 许可证
+
+本项目有权授权的原创内容采用 [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE)。第三方代码、数据、素材保留各自原有条款，不在本次重新授权范围内。 历史后端包的原有发布设置不变；仓库授权仅针对有权授权的原创内容。
